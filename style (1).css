@@ -1,0 +1,136 @@
+/* ==========================================================================
+   QUANTUM LEDGER SYSTEM - PREMIUM CORE STYLESHEET
+   ========================================================================== */
+
+/* 1. Saita Tushe da Fonts */
+@import url('https://googleapis.com');
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Space Grotesk', sans-serif;
+    background-color: #030712;
+    color: #f3f4f6;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+    line-height: 1.5;
+}
+
+/* Tsarin lokacin da mai amfani ya ja baki a kan rubutu (Selection) */
+::selection {
+    background-color: #10b981;
+    color: #030712;
+}
+
+/* 2. Advanced Glassmorphism UI Panels */
+.glass-panel {
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    border-radius: 1rem;
+    transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.glass-panel:hover {
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* 3. Ingantattun Inputs da Fom Elements */
+.glass-input {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #f3f4f6;
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 100%;
+}
+
+.glass-input:focus {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: #10b981;
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
+    outline: none;
+}
+
+/* Gyara na musamman don Dropdown Select option dropdowns */
+select.glass-input option {
+    background-color: #0f172a;
+    color: #f3f4f6;
+}
+
+/* 4. Tsarin Kwalliyar Teburin Kaya (Custom Table Layout) */
+th {
+    font-family: monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    color: #9ca3af;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+td {
+    padding: 0.75rem 0.5rem;
+    vertical-align: middle;
+}
+
+/* 5. Kyawawan Custom Scrollbars (Maimakon na na'ura na asali) */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(3, 7, 18, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.4);
+}
+
+/* 6. Tsarin Kwalliyar Rasiti (Receipt Box Typography) */
+#receiptContainer {
+    font-family: 'Courier New', Courier, monospace;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* 7. Canvas Layout Constraints */
+#artCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -10;
+    pointer-events: none;
+}
+
+/* 8. Animations (Motsi na Musamman) */
+@keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.animate-pulse {
+    animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* 9. Responsive Adjustments (Don tabbatar da kyawun shafi a kowane allon waya) */
+@media (max-width: 1024px) {
+    .glass-panel {
+        border-radius: 0.75rem;
+    }
+}

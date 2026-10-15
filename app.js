@@ -1,0 +1,265 @@
+(() => {
+  'use strict';
+  const STORAGE_KEY = 'arewa-retail-pos-v1';
+  const HISTORY_KEY = 'past_receipts_data';
+  const MAX_PARTICLES = 300;
+  const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const byId = (id) => document.getElementById(id);
+  const ui = {
+    canvas: byId('artCanvas'), itemForm: byId('itemForm'), search: byId('productSearch'), qty: byId('itemQty'), price: byId('itemPrice'), discount: byId('itemDiscount'), productOptions: byId('productOptions'),
+    invoiceItems: byId('invoiceItems'), emptyCart: byId('emptyCart'), cartCount: byId('cartCount'), clearCart: byId('clearCart'), calcSubtotal: byId('calcSubtotal'), calcDiscount: byId('calcDiscount'), calcTotal: byId('calcTotal'),
+    paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), checkout: byId('btnGenerate'), productForm: byId('productForm'),
+    newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'),
+    creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
+    historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
+    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), exportStatus: byId('exportStatus')
+  };
+  const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const state = {
+    products: [], cart: [], credits: [], transactions: [], history: [], viewingArchive: false, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
+    aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 }, receipt: { id: '', date: new Date().toISOString(), payment: 'cash', customer: null }
+  };
+  const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const dateTimeLabel = (date) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+  const newId = (prefix = 'AR') => {
+    const bytes = new Uint8Array(3);
+    if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes); else bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
+    return `${prefix}-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  };
+  function toast(message, kind = 'success') {
+    let node = byId('appToast');
+    if (!node) { node = document.createElement('div'); node.id = 'appToast'; node.className = 'app-toast'; node.setAttribute('role', 'status'); document.body.appendChild(node); }
+    node.textContent = message; node.dataset.kind = kind; node.classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.remove('visible'), 3000);
+  }
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ products: state.products, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, activeTab: state.activeTab }));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+    }
+    catch (error) { console.warn('Local persistence failed.', error); toast('Ba a iya ajiye bayanai a wannan browser ba.', 'error'); }
+  }
+  function load() {
+    try {
+      const storedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null');
+      if (Array.isArray(storedHistory)) state.history = storedHistory;
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return;
+      state.products = Array.isArray(saved.products) ? saved.products : [];
+      state.credits = Array.isArray(saved.credits) ? saved.credits : [];
+      state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
+      state.stats = { ...state.stats, ...(saved.stats || {}) };
+      if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, receipts: 0, dayKey: localDayKey() };
+      if (!Array.isArray(storedHistory)) state.history = Array.isArray(saved.history) ? saved.history : [];
+      if (!Array.isArray(state.history)) state.history = [];
+      if (state.history.length === 0 && state.transactions.length) {
+        state.history = state.transactions.map((transaction) => ({ id: `#${transaction.id}`, timestamp: transaction.createdAt, formattedDate: dateTimeLabel(transaction.createdAt), payment: transaction.payment, customer: transaction.customer, items: transaction.items, gross: transaction.gross, discount: transaction.discount, net: transaction.net }));
+      }
+      state.activeTab = ['pos', 'inventory', 'credit'].includes(saved.activeTab) ? saved.activeTab : 'pos';
+    } catch (error) { console.warn('Saved register data could not be read.', error); }
+  }
+  function totals() {
+    const gross = state.cart.reduce((sum, item) => sum + item.qty * item.price, 0);
+    const discount = state.cart.reduce((sum, item) => sum + item.discount, 0);
+    return { gross, discount, net: Math.max(0, gross - discount) };
+  }
+  const paymentType = () => document.querySelector('input[name="paymentType"]:checked')?.value || 'cash';
+  function renderReceipt() {
+    const live = state.cart.length > 0 && !state.viewingArchive;
+    const items = live ? state.cart : (state.receipt.items || []);
+    const sums = live ? totals() : (state.receipt.totals || { gross: 0, discount: 0, net: 0 });
+    const method = live ? paymentType() : (state.receipt.payment || 'cash');
+    const customer = live ? (method === 'debt' ? { name: ui.debtorName.value.trim(), phone: ui.debtorPhone.value.trim() } : null) : state.receipt.customer;
+    ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><div><strong>${escapeHtml(item.name)}</strong><small>${item.qty} × ${money.format(item.price)}${item.discount ? ` · discount ${money.format(item.discount)}` : ''}</small></div><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
+    ui.rSubtotal.textContent = money.format(sums.gross); ui.rDiscount.textContent = `−${money.format(sums.discount)}`; ui.rTotal.textContent = money.format(sums.net);
+    ui.receiptPayment.textContent = method === 'debt' ? 'CREDIT / BASHI' : 'CASH / KUDI HANNU';
+    if (customer?.name) { ui.receiptCustomer.hidden = false; ui.receiptCustomer.textContent = `CUSTOMER: ${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`; }
+    else { ui.receiptCustomer.hidden = true; ui.receiptCustomer.textContent = ''; }
+  }
+  function updateAura(amount = totals().net) {
+    if (amount > 100000) state.aura = { color: [255, 190, 80], speed: 2.25 };
+    else if (amount > 0) state.aura = { color: [70, 221, 159], speed: 1.35 };
+    else state.aura = { color: [76, 190, 255], speed: 1 };
+  }
+  function renderCart() {
+    const sums = totals();
+    ui.invoiceItems.innerHTML = state.cart.map((item, index) => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${money.format(item.price)} / guda</small></td><td>${item.qty}</td><td class="discount-cell">${item.discount ? `−${money.format(item.discount)}` : '—'}</td><td><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></td><td><button class="icon-button remove-line" type="button" data-index="${index}" aria-label="Cire ${escapeHtml(item.name)} daga rasiti">×</button></td></tr>`).join('');
+    ui.emptyCart.hidden = state.cart.length > 0; ui.clearCart.disabled = state.cart.length === 0;
+    const count = state.cart.reduce((sum, item) => sum + item.qty, 0); ui.cartCount.textContent = count ? `${count} abu a cikin rasiti` : 'Babu kaya tukuna';
+    ui.calcSubtotal.textContent = money.format(sums.gross); ui.calcDiscount.textContent = `−${money.format(sums.discount)}`; ui.calcTotal.textContent = money.format(sums.net);
+    updateAura(sums.net); renderReceipt();
+  }
+  function renderProducts() {
+    ui.productOptions.innerHTML = state.products.map((product) => `<option value="${escapeHtml(product.name)}" label="${money.format(product.price)}"></option>`).join('');
+    ui.inventoryRows.innerHTML = state.products.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td><strong>${money.format(product.price)}</strong></td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`).join('');
+    ui.emptyInventory.hidden = state.products.length > 0; ui.inventoryCount.textContent = state.products.length; ui.inventoryTotal.textContent = state.products.length;
+  }
+  function renderCredits() {
+    ui.creditRows.innerHTML = state.credits.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map((credit) => {
+      const balance = Math.max(0, credit.amount - credit.paid); const settled = balance <= 0;
+      return `<tr><td><strong>${escapeHtml(credit.name)}</strong></td><td>${escapeHtml(credit.phone || '—')}</td><td><strong>${escapeHtml(credit.receiptId)}</strong><small>${dateTimeLabel(credit.createdAt)}</small></td><td>${money.format(credit.amount)}</td><td>${money.format(credit.paid)}</td><td class="${settled ? 'paid-cell' : 'debt-cell'}"><strong>${money.format(balance)}</strong></td><td><span class="debt-status ${settled ? 'settled' : ''}">${settled ? 'An biya' : 'Akwai bashi'}</span></td><td>${settled ? '—' : `<button class="button button-small mark-paid" type="button" data-id="${escapeHtml(credit.id)}">An biya</button>`}</td></tr>`;
+    }).join('');
+    ui.emptyCredit.hidden = state.credits.length > 0; ui.creditCount.textContent = state.credits.filter((credit) => credit.amount > credit.paid).length; ui.ledgerCount.textContent = state.credits.length;
+    const debt = state.credits.reduce((sum, credit) => sum + Math.max(0, credit.amount - credit.paid), 0); ui.ledgerDebtTotal.textContent = money.format(debt); ui.statDebt.textContent = money.format(debt);
+  }
+  function renderStats() {
+    ui.statSales.textContent = money.format(state.stats.cashRevenue); ui.statDocs.textContent = String(state.stats.receipts);
+    ui.historyCount.textContent = String(state.history.length);
+    const now = new Date(); byId('todayLabel').textContent = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short' }).format(now).toUpperCase();
+    byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
+  }
+  function setTab(name, save = true) {
+    state.activeTab = name;
+    document.querySelectorAll('.tab-button').forEach((button) => { const active = button.dataset.tab === name; button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1; });
+    document.querySelectorAll('.tab-panel').forEach((panel) => { const active = panel.id === `panel-${name}`; panel.hidden = !active; panel.classList.toggle('active', active); });
+    if (save) persist();
+  }
+  function renderAll() { renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
+  function renderHistory() {
+    ui.historyCount.textContent = String(state.history.length);
+    ui.historyList.innerHTML = state.history.length ? state.history.slice().reverse().map((entry) => `<button class="history-entry" type="button" data-history-id="${escapeHtml(entry.id)}"><span class="history-entry-main"><strong>${escapeHtml(entry.id)}</strong><small>${escapeHtml(entry.customer?.name || 'Cash sale')} · ${escapeHtml(entry.formattedDate)}</small></span><span class="history-entry-side"><strong>${money.format(entry.net)}</strong><small>${entry.payment === 'debt' ? 'BASHI' : 'CASH'}</small></span></button>`).join('') : '<div class="history-empty"><span>↺</span><strong>Babu rasitin baya tukuna</strong><p>Rasitin da aka fitar za su bayyana a nan.</p></div>';
+  }
+  function showArchivedReceipt(entry) {
+    if (!entry) return;
+    state.viewingArchive = true;
+    state.receipt = { id: entry.id, date: entry.timestamp, payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, archived: true };
+    ui.receiptId.textContent = entry.id; ui.receiptDate.textContent = entry.formattedDate; ui.receiptSeal.textContent = `SEALED ${entry.id.replace('#', '')}`;
+    renderReceipt(); ui.historyModal.hidden = true; setTab('pos');
+    byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function addItem(event) {
+    event.preventDefault(); state.viewingArchive = false; const name = ui.search.value.trim(); const qty = Math.floor(number(ui.qty.value)); const price = number(ui.price.value); const discount = number(ui.discount.value);
+    if (!name || qty < 1 || price < 0 || discount < 0 || discount > qty * price) { toast('Duba sunan kaya, adadi, farashi da rangwame.', 'error'); return; }
+    state.cart.push({ id: newId('LINE'), name, qty, price, discount }); renderCart(); persist(); triggerEntryShockwave();
+    ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
+  }
+  function checkout() {
+    if (!state.cart.length) { toast('Saka kaya a rasiti kafin ka ajiye ciniki.', 'error'); return; }
+    const payment = paymentType(); const customerName = ui.debtorName.value.trim(); const customerPhone = ui.debtorPhone.value.trim();
+    if (payment === 'debt' && !customerName) { ui.debtorName.focus(); toast('Shigar da sunan mai bashi.', 'error'); return; }
+    const sums = totals(); const id = newId(); const createdAt = new Date().toISOString();
+    const transaction = { id, createdAt, payment, items: state.cart.map((item) => ({ ...item })), ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
+    const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate: dateTimeLabel(createdAt), payment, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
+    state.history.push(historyEntry);
+    state.transactions.push(transaction); state.stats.receipts += 1;
+    if (payment === 'cash') state.stats.cashRevenue += sums.net;
+    else state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: 0, transactionId: id });
+    state.receipt = { id: `#${id}`, date: createdAt, payment, customer: transaction.customer, items: transaction.items, totals: sums, archived: true }; state.viewingArchive = false;
+    ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(createdAt); ui.receiptSeal.textContent = `SEALED ${id}`;
+    state.cart = []; renderAll(); persist(); toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
+    byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function addProduct(event) {
+    event.preventDefault(); const name = ui.newProductName.value.trim(); const price = number(ui.newProductPrice.value);
+    if (!name || price <= 0) { toast('Shigar da sunan kaya da ingantaccen farashi.', 'error'); return; }
+    if (state.products.some((product) => product.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { toast('Wannan kaya yana cikin ma’aji tuni.', 'error'); return; }
+    state.products.push({ id: newId('SKU'), name, price, createdAt: new Date().toISOString() }); ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
+  }
+  async function exportReceipt() {
+    if (!state.receipt.archived) { toast('Ajiye ciniki kafin fitar da rasiti.', 'error'); return; }
+    if (!window.html2canvas) { toast('Hoton rasiti bai samu ba. Duba haɗin intanet sannan ka sake gwadawa.', 'error'); return; }
+    ui.exportButton.disabled = true; ui.exportStatus.textContent = 'Ana shirya hoton rasiti…';
+    try {
+      const canvas = await window.html2canvas(ui.receiptContainer, { backgroundColor: '#ffffff', scale: Math.min(3, Math.max(2, devicePixelRatio || 1)), useCORS: true, logging: false });
+      const blob = await new Promise((resolve, reject) => canvas.toBlob((image) => image ? resolve(image) : reject(new Error('Image encoding failed')), 'image/png'));
+      const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `Arewa-Receipt-${state.receipt.id.replace('#', '')}.png`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      ui.exportStatus.textContent = 'An sauke rasiti. Za ka iya aika hoton ta WhatsApp.'; toast('An sauke rasiti a matsayin hoto.');
+    } catch (error) { console.error('Receipt export failed.', error); ui.exportStatus.textContent = 'An samu matsala wajen fitar da hoton.'; toast('Ba a iya fitar da hoton rasiti ba.', 'error'); }
+    finally { ui.exportButton.disabled = false; }
+  }
+  function onTableAction(event) {
+    const remove = event.target.closest('.remove-line');
+    if (remove) { state.cart.splice(Number(remove.dataset.index), 1); renderCart(); persist(); return; }
+    const removeProduct = event.target.closest('.delete-product');
+    if (removeProduct) { const product = state.products.find((entry) => entry.id === removeProduct.dataset.id); if (!product || !confirm(`A goge ${product.name} daga ma'aji?`)) return; state.products = state.products.filter((entry) => entry.id !== product.id); renderProducts(); persist(); return; }
+    const paid = event.target.closest('.mark-paid');
+    if (paid) {
+      const credit = state.credits.find((entry) => entry.id === paid.dataset.id);
+      if (!credit) return;
+      const balance = Math.max(0, credit.amount - credit.paid);
+      const entered = window.prompt(`Ragowar bashi: ${money.format(balance)}. Nawa aka karɓa yanzu?`, balance.toFixed(2));
+      if (entered === null) return;
+      const collected = Number(entered);
+      if (!Number.isFinite(collected) || collected <= 0 || collected > balance) { toast('Shigar da adadin da ya dace da ragowar bashin.', 'error'); return; }
+      credit.paid = Math.min(credit.amount, credit.paid + collected);
+      state.stats.cashRevenue += collected;
+      renderCredits(); renderStats(); persist(); toast(credit.paid >= credit.amount ? 'An biya bashin gaba ɗaya.' : 'An rubuta biyan wani ɓangare na bashi.');
+    }
+  }
+
+  ui.itemForm.addEventListener('submit', addItem); ui.productForm.addEventListener('submit', addProduct); ui.checkout.addEventListener('click', checkout); ui.exportButton.addEventListener('click', exportReceipt);
+  [ui.invoiceItems, ui.inventoryRows, ui.creditRows].forEach((table) => table.addEventListener('click', onTableAction));
+  ui.clearCart.addEventListener('click', () => { state.cart = []; state.viewingArchive = false; renderCart(); persist(); });
+  ui.historyButton.addEventListener('click', () => { renderHistory(); ui.historyModal.hidden = false; });
+  ui.historyList.addEventListener('click', (event) => { const button = event.target.closest('[data-history-id]'); if (button) showArchivedReceipt(state.history.find((entry) => entry.id === button.dataset.historyId)); });
+  document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => { button.closest('[role="dialog"]').hidden = true; }));
+  [ui.historyModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog && dialog === ui.historyModal) dialog.hidden = true; }));
+  let deferredInstallPrompt = null;
+  const hideInstallModal = () => { ui.installModal.classList.add('hidden'); ui.installModal.setAttribute('aria-hidden', 'true'); };
+  const showInstallModal = () => { ui.installModal.classList.remove('hidden'); ui.installModal.removeAttribute('aria-hidden'); };
+  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferredInstallPrompt = event; showInstallModal(); });
+  window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; hideInstallModal(); toast('An shigar da HEFZ|TECH Retail a na’urarka.'); });
+  ui.installButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) { toast('Domin shigarwa, yi amfani da Install app / Add to Home Screen daga menu na browser.'); return; }
+    const promptEvent = deferredInstallPrompt; deferredInstallPrompt = null; await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice.outcome === 'accepted') { document.querySelectorAll('[role="dialog"]').forEach((modal) => { modal.hidden = true; modal.classList.add('hidden'); }); }
+    else { toast('Za ka iya shigar da manhajar daga menu na browser daga baya.'); }
+  });
+  ui.installLater.addEventListener('click', hideInstallModal);
+  if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone) showInstallModal();
+
+  // Keep the original vanilla 3D field self-contained and independent from POS state.
+  const context = ui.canvas.getContext('2d', { alpha: true });
+  let canvasWidth = 0, canvasHeight = 0, pixelRatio = 1, particles = [], rotationX = 0, rotationY = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  class Particle3D {
+    constructor() { this.theta = Math.random() * Math.PI * 2; this.phi = Math.acos(Math.random() * 2 - 1); this.radius = 150 + Math.random() * Math.max(150, Math.min(innerWidth, innerHeight) * .45); this.size = .55 + Math.random() * 1.8; this.phase = Math.random() * Math.PI * 2; }
+    project(time) {
+      const radius = this.radius + Math.sin(time * .00035 + this.phase) * 16;
+      const x = radius * Math.sin(this.phi) * Math.cos(this.theta + time * .00008), y = radius * Math.sin(this.phi) * Math.sin(this.theta + time * .00008), z = radius * Math.cos(this.phi);
+      const cosX = Math.cos(rotationX), sinX = Math.sin(rotationX), y1 = y * cosX - z * sinX, z1 = z * cosX + y * sinX;
+      const cosY = Math.cos(rotationY), sinY = Math.sin(rotationY), x2 = x * cosY + z1 * sinY, z2 = z1 * cosY - x * sinY;
+      const focalLength = Math.max(360, canvasWidth * .48), perspective = focalLength / (focalLength + z2 + 300);
+      let screenX = canvasWidth / 2 + x2 * perspective, screenY = canvasHeight / 2 + y1 * perspective;
+      const dx = screenX - state.pointer.x, dy = screenY - state.pointer.y, distance = Math.hypot(dx, dy);
+      if (distance < 155 && distance > 0) { const push = ((155 - distance) / 155) ** 2 * 28, angle = Math.atan2(dy, dx); screenX += Math.cos(angle) * push; screenY += Math.sin(angle) * push; }
+      this.screen = { x: screenX, y: screenY, size: Math.max(.35, this.size * perspective * 2.3), alpha: Math.max(.035, Math.min(.58, (.8 - z2 / 1050) * perspective * 1.35)) };
+    }
+    draw() {
+      const point = this.screen;
+      if (!point || point.x < -8 || point.x > canvasWidth + 8 || point.y < -8 || point.y > canvasHeight + 8) return;
+      const [red, green, blue] = state.aura.color;
+      context.beginPath(); context.arc(point.x, point.y, point.size, 0, Math.PI * 2);
+      context.fillStyle = `rgba(${red},${green},${blue},${point.alpha})`; context.shadowColor = context.fillStyle; context.shadowBlur = point.size * 7; context.fill(); context.shadowBlur = 0;
+    }
+  }
+  function resizeCanvas() {
+    pixelRatio = Math.min(2, devicePixelRatio || 1); canvasWidth = innerWidth; canvasHeight = innerHeight;
+    ui.canvas.width = Math.floor(canvasWidth * pixelRatio); ui.canvas.height = Math.floor(canvasHeight * pixelRatio);
+    ui.canvas.style.width = `${canvasWidth}px`; ui.canvas.style.height = `${canvasHeight}px`; context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  }
+  function triggerEntryShockwave(x = innerWidth * .65, y = innerHeight * .42) {
+    for (let index = 0; index < 72; index += 1) { const angle = Math.random() * Math.PI * 2, force = 1.5 + Math.random() * 5.5; particles.push({ x, y, vx: Math.cos(angle) * force, vy: Math.sin(angle) * force, life: 1, size: 1 + Math.random() * 3, burst: true }); }
+  }
+  function animateCanvas(time = 0) {
+    context.clearRect(0, 0, canvasWidth, canvasHeight); rotationX += .00055 * state.aura.speed; rotationY += .00072 * state.aura.speed;
+    particles.forEach((particle) => {
+      if (particle.burst) { particle.x += particle.vx; particle.y += particle.vy; particle.vx *= .975; particle.vy *= .975; particle.life -= .018; context.beginPath(); context.arc(particle.x, particle.y, Math.max(0, particle.size * particle.life), 0, Math.PI * 2); context.fillStyle = `rgba(255,222,155,${Math.max(0, particle.life)})`; context.shadowColor = '#ffcd79'; context.shadowBlur = 12; context.fill(); context.shadowBlur = 0; }
+      else { particle.project(time); particle.draw(); }
+    });
+    particles = particles.filter((particle) => !particle.burst || particle.life > 0);
+    if (!reducedMotion) requestAnimationFrame(animateCanvas);
+  }
+  window.addEventListener('mousemove', (event) => { state.pointer.x = event.clientX; state.pointer.y = event.clientY; }, { passive: true });
+  window.addEventListener('mouseleave', () => { state.pointer.x = -1000; state.pointer.y = -1000; });
+  window.addEventListener('resize', resizeCanvas, { passive: true });
+  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === HISTORY_KEY) { load(); renderAll(); } });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service worker registration failed.', error));
+  load();
+  const latestTransaction = state.transactions[state.transactions.length - 1];
+  if (latestTransaction) state.receipt = { id: `#${latestTransaction.id}`, date: latestTransaction.createdAt, payment: latestTransaction.payment, customer: latestTransaction.customer, items: latestTransaction.items, totals: { gross: latestTransaction.gross, discount: latestTransaction.discount, net: latestTransaction.net }, archived: true };
+  else state.receipt.id = newId();
+  ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(state.receipt.date); ui.receiptSeal.textContent = `SEALED ${state.receipt.id.replace('#', '')}`;
+  renderAll(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
+})();
