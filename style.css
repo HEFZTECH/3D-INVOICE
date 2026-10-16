@@ -24,3 +24,75 @@
 .app-dialog[hidden]{display:none!important}
 
 .fixed{position:fixed}.inset-0{inset:0}.z-50{z-index:50}.items-center{align-items:center}.justify-center{justify-content:center}.bg-black\/80{background-color:rgba(0,0,0,.8)}.backdrop-blur-md{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+
+/* Navigation and layout audit overrides */
+.app-shell{display:flex;min-height:100vh;align-items:stretch}
+.sidebar{width:256px;min-width:256px;flex:0 0 256px;overflow-y:auto}
+.main-content{flex:1 1 auto;width:calc(100% - 281px);min-width:0}
+.sidebar-nav{display:grid;margin:0 0 23px;gap:6px}
+.sidebar-nav-button{display:flex;min-height:42px;align-items:center;padding:0 11px;gap:10px;border:1px solid transparent;border-radius:10px;color:#91a6b5;background:transparent;text-align:left;cursor:pointer;font:600 11px 'DM Sans',sans-serif;transition:color .18s,border-color .18s,background .18s,box-shadow .18s}
+.sidebar-nav-button>span{width:20px;text-align:center;font-size:15px}
+.sidebar-nav-button:hover,.sidebar-nav-button.is-inactive:hover{border-color:rgba(148,190,215,.15);color:#e7f3f7;background:rgba(255,255,255,.035)}
+.sidebar-nav-button.is-active{border-color:rgba(93,226,180,.24);color:#dffbf0;background:linear-gradient(110deg,rgba(50,153,125,.19),rgba(48,154,173,.08));box-shadow:inset 3px 0 var(--mint)}
+.sidebar-nav-button.is-active>span{color:var(--mint)}
+.tab-button.inactive{border:1px solid transparent;color:#869bab}
+.tab-panel.hidden{display:none!important}
+.table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.data-table{min-width:540px;font-size:clamp(10px,.9vw,13px)}
+.credit-table{min-width:900px}
+.table-wrap th,.table-wrap td{font-size:clamp(10px,.88vw,12px)}
+.manifest-card,.inventory-list-card,.credit-card{min-width:0}
+#checkoutForm{display:block}
+#checkoutForm .checkout-button{width:100%}
+
+@media (min-width:1281px){
+	.app-shell{max-width:1720px;gap:30px;padding:28px}
+	.sidebar{position:sticky;top:28px;width:270px;min-width:270px;flex-basis:270px;height:calc(100vh - 56px)}
+	.main-content{width:calc(100% - 300px);padding-right:6px}
+	.pos-layout{grid-template-columns:minmax(290px,.78fr) minmax(0,1.42fr);gap:18px}
+}
+@media (min-width:768px) and (max-width:1023px){
+	.app-shell{gap:14px;padding:14px}
+	.sidebar{position:sticky;top:14px;width:220px;min-width:220px;flex-basis:220px;height:calc(100vh - 28px);padding:18px 13px}
+	.main-content{width:calc(100% - 234px);padding-right:0}
+	.pos-layout{grid-template-columns:minmax(210px,.78fr) minmax(0,1.22fr);gap:12px}
+	.pos-entry,.manifest-card,.inventory-form-card,.inventory-list-card,.credit-card{padding:15px}
+	.sidebar-nav-button{font-size:10px}
+}
+@media (max-width:767px){
+	.app-shell{display:flex;min-height:100vh;flex-direction:column;padding:10px;gap:12px}
+	.sidebar{position:relative;top:auto;display:flex;width:100%;min-width:0;height:auto;min-height:0;flex:0 0 auto;flex-direction:column;overflow:visible;padding:13px;border-radius:15px}
+	.brand{align-self:flex-start}
+	.store-chip{margin:12px 0;padding:9px 8px}
+	.sidebar-nav{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 13px;gap:5px}
+	.sidebar-nav-button{min-width:0;min-height:43px;justify-content:center;padding:5px;gap:4px;font-size:clamp(8px,2.4vw,10px);text-align:center}
+	.sidebar-nav-button>span{width:auto;font-size:12px}
+	.sidebar-label{margin:0 2px 8px}
+	.stat-card{min-height:59px;margin:0;padding:7px;gap:6px}
+	.sidebar-footer{margin-top:11px}
+	.main-content{width:100%;padding:0 2px}
+	.topbar{min-height:96px}
+	.tab-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px}
+	.tab-button{min-width:0;padding:0 4px;font-size:clamp(8px,2.6vw,10px)}
+	.pos-layout,.inventory-layout{grid-template-columns:minmax(0,1fr)}
+	.pos-entry,.manifest-card,.inventory-form-card,.inventory-list-card,.credit-card{width:100%;min-width:0}
+	.manifest-card{order:initial}
+	.receipt-workspace{width:100%;margin-top:24px}
+	.receipt-paper{width:100%;}
+	.table-wrap{width:100%;overflow-x:auto}
+	.data-table{min-width:580px}
+	.credit-table{min-width:900px}
+}
+@media (max-width:420px){
+	.app-shell{padding:7px}
+	.sidebar{padding:10px}
+	.sidebar-nav-button{flex-direction:column;min-height:54px;line-height:1.15}
+	.topbar h1{font-size:22px}
+	.connection-badge{max-width:105px;white-space:nowrap}
+	.section-heading{align-items:flex-start;gap:8px}
+	.section-heading p{max-width:225px}
+	.receipt-paper{padding:17px 12px}
+	.receipt-brand p{max-width:165px;line-height:1.4}
+	.receipt-meta{grid-template-columns:1fr 1fr;row-gap:10px}
+	.receipt-meta>div:last-child{grid-column:1/-1}
+}

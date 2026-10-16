@@ -8,12 +8,20 @@
   const ui = {
     canvas: byId('artCanvas'), itemForm: byId('itemForm'), search: byId('productSearch'), qty: byId('itemQty'), price: byId('itemPrice'), discount: byId('itemDiscount'), productOptions: byId('productOptions'),
     invoiceItems: byId('invoiceItems'), emptyCart: byId('emptyCart'), cartCount: byId('cartCount'), clearCart: byId('clearCart'), calcSubtotal: byId('calcSubtotal'), calcDiscount: byId('calcDiscount'), calcTotal: byId('calcTotal'),
-    paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), checkout: byId('btnGenerate'), productForm: byId('productForm'),
+    paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), checkout: byId('btnGenerate'), productForm: byId('inventoryForm') || byId('productForm'), checkoutForm: byId('checkoutForm'),
     newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'),
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), exportStatus: byId('exportStatus')
   };
+  if (ui.productForm && ui.productForm.id !== 'inventoryForm') ui.productForm.id = 'inventoryForm';
+  if (!ui.checkoutForm) {
+    const checkoutForm = document.createElement('form');
+    checkoutForm.id = 'checkoutForm';
+    checkoutForm.hidden = true;
+    document.body.appendChild(checkoutForm);
+    ui.checkoutForm = checkoutForm;
+  }
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
     products: [], cart: [], credits: [], transactions: [], history: [], viewingArchive: false, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
@@ -45,7 +53,7 @@
       if (Array.isArray(storedHistory)) state.history = storedHistory;
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (!saved || typeof saved !== 'object') return;
-      state.products = Array.isArray(saved.products) ? saved.products : [];
+      state.products = Array.isArray(saved.products) ? saved.products : (Array.isArray(saved.inventory) ? saved.inventory : []);
       state.credits = Array.isArray(saved.credits) ? saved.credits : [];
       state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
       state.stats = { ...state.stats, ...(saved.stats || {}) };
@@ -108,12 +116,34 @@
     const now = new Date(); byId('todayLabel').textContent = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short' }).format(now).toUpperCase();
     byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
   }
-  function setTab(name, save = true) {
-    state.activeTab = name;
-    document.querySelectorAll('.tab-button').forEach((button) => { const active = button.dataset.tab === name; button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1; });
-    document.querySelectorAll('.tab-panel').forEach((panel) => { const active = panel.id === `panel-${name}`; panel.hidden = !active; panel.classList.toggle('active', active); });
+  function switchTab(activeTabId, save = true) {
+    const targetId = activeTabId.startsWith('panel-') ? activeTabId : `panel-${activeTabId}`;
+    const targetPanel = byId(targetId);
+    if (!targetPanel || !targetPanel.classList.contains('tab-panel')) return;
+    const tabName = targetId.slice('panel-'.length);
+    state.activeTab = tabName;
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      const active = panel === targetPanel;
+      panel.classList.toggle('hidden', !active);
+      panel.hidden = !active;
+      panel.classList.toggle('active', active);
+    });
+    document.querySelectorAll('.tab-button').forEach((button) => {
+      const active = button.dataset.tab === tabName;
+      button.classList.toggle('active', active);
+      button.classList.toggle('inactive', !active);
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => {
+      const active = button.dataset.view === targetId;
+      button.classList.toggle('is-active', active);
+      button.classList.toggle('is-inactive', !active);
+      button.setAttribute('aria-current', active ? 'page' : 'false');
+    });
     if (save) persist();
   }
+  const setTab = switchTab;
   function renderAll() { renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
   function renderHistory() {
     ui.historyCount.textContent = String(state.history.length);
@@ -187,11 +217,27 @@
     }
   }
 
-  ui.itemForm.addEventListener('submit', addItem); ui.productForm.addEventListener('submit', addProduct); ui.checkout.addEventListener('click', checkout); ui.exportButton.addEventListener('click', exportReceipt);
+  ui.itemForm.addEventListener('submit', addItem);
+  ui.productForm.addEventListener('submit', addProduct);
+  ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); checkout(); });
+  ui.checkout.addEventListener('click', (event) => { event.preventDefault(); ui.checkoutForm.requestSubmit(); });
+  ui.exportButton.addEventListener('click', exportReceipt);
   [ui.invoiceItems, ui.inventoryRows, ui.creditRows].forEach((table) => table.addEventListener('click', onTableAction));
   ui.clearCart.addEventListener('click', () => { state.cart = []; state.viewingArchive = false; renderCart(); persist(); });
   ui.historyButton.addEventListener('click', () => { renderHistory(); ui.historyModal.hidden = false; });
   ui.historyList.addEventListener('click', (event) => { const button = event.target.closest('[data-history-id]'); if (button) showArchivedReceipt(state.history.find((entry) => entry.id === button.dataset.historyId)); });
+  document.querySelectorAll('.tab-button[data-tab]').forEach((button) => {
+    button.addEventListener('click', () => switchTab(button.dataset.tab));
+    button.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      const tabs = Array.from(document.querySelectorAll('.tab-button[data-tab]'));
+      const nextIndex = (tabs.indexOf(button) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[nextIndex].focus();
+      switchTab(tabs[nextIndex].dataset.tab);
+    });
+  });
+  document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => button.addEventListener('click', () => switchTab(button.dataset.view)));
   document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => { button.closest('[role="dialog"]').hidden = true; }));
   [ui.historyModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog && dialog === ui.historyModal) dialog.hidden = true; }));
   let deferredInstallPrompt = null;
