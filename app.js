@@ -2,6 +2,7 @@
   'use strict';
   const STORAGE_KEY = 'arewa-retail-pos-v1';
   const HISTORY_KEY = 'past_receipts_data';
+  const INVOICE_COUNTER_KEY = 'arewa_pos_serial_counter';
   const MAX_PARTICLES = 300;
   const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const byId = (id) => document.getElementById(id);
@@ -14,22 +15,45 @@
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), exportStatus: byId('exportStatus')
   };
-  if (ui.productForm && ui.productForm.id !== 'inventoryForm') ui.productForm.id = 'inventoryForm';
-  if (!ui.checkoutForm) {
-    const checkoutForm = document.createElement('form');
-    checkoutForm.id = 'checkoutForm';
-    checkoutForm.hidden = true;
-    document.body.appendChild(checkoutForm);
-    ui.checkoutForm = checkoutForm;
+  if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
+    throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
-    products: [], cart: [], credits: [], transactions: [], history: [], viewingArchive: false, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
-    aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 }, receipt: { id: '', date: new Date().toISOString(), payment: 'cash', customer: null }
+    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1001, invoiceCounterReady: false, viewingArchive: false, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
+    receipt: { id: '', date: new Date().toISOString(), formattedDate: '', payment: 'cash', customer: null }
   };
+  const particleModel = { aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 } };
   const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const dateTimeLabel = (date) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+  const receiptTimestamp = (date = new Date()) => {
+    const pad = (value) => String(value).padStart(2, '0');
+    return `RANAR: ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} // LOKACI: ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  };
+  function syncInvoiceCounter() {
+    const storedCounter = localStorage.getItem(INVOICE_COUNTER_KEY);
+    let nextNumber = storedCounter === null ? 1001 : Number(storedCounter);
+    if (!Number.isSafeInteger(nextNumber) || nextNumber < 1001) throw new Error('Saved invoice counter is invalid.');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    const storedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null');
+    const storedTransactions = Array.isArray(saved?.transactions) ? saved.transactions : [];
+    const mergeById = (entries) => Array.from(new Map(entries.filter((entry) => entry?.id).map((entry) => [entry.id, entry])).values());
+    state.transactions = mergeById([...storedTransactions, ...state.transactions]);
+    state.history = mergeById([...(Array.isArray(saved?.history) ? saved.history : []), ...(Array.isArray(storedHistory) ? storedHistory : []), ...state.history]);
+    const invoiceIds = [
+      ...state.transactions.map((transaction) => transaction.id),
+      ...state.history.map((entry) => entry.id),
+    ];
+    invoiceIds.forEach((id) => {
+      const match = String(id).match(/^#?AR-\d{4}-(\d+)$/);
+      if (match) nextNumber = Math.max(nextNumber, Number(match[1]) + 1);
+    });
+    state.nextInvoiceNumber = nextNumber;
+    localStorage.setItem(INVOICE_COUNTER_KEY, String(nextNumber));
+    state.invoiceCounterReady = true;
+    return nextNumber;
+  }
   const newId = (prefix = 'AR') => {
     const bytes = new Uint8Array(3);
     if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes); else bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
@@ -42,42 +66,47 @@
   }
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ products: state.products, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, activeTab: state.activeTab }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ inventory: state.inventory, products: state.inventory, items: state.items, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, activeTab: state.activeTab }));
       localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+      return true;
     }
-    catch (error) { console.warn('Local persistence failed.', error); toast('Ba a iya ajiye bayanai a wannan browser ba.', 'error'); }
+    catch (error) { console.warn('Local persistence failed.', error); toast('Ba a iya ajiye bayanai a wannan browser ba.', 'error'); return false; }
   }
   function load() {
     try {
       const storedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null');
       if (Array.isArray(storedHistory)) state.history = storedHistory;
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (!saved || typeof saved !== 'object') return;
-      state.products = Array.isArray(saved.products) ? saved.products : (Array.isArray(saved.inventory) ? saved.inventory : []);
-      state.credits = Array.isArray(saved.credits) ? saved.credits : [];
-      state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
-      state.stats = { ...state.stats, ...(saved.stats || {}) };
-      if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, receipts: 0, dayKey: localDayKey() };
-      if (!Array.isArray(storedHistory)) state.history = Array.isArray(saved.history) ? saved.history : [];
-      if (!Array.isArray(state.history)) state.history = [];
-      if (state.history.length === 0 && state.transactions.length) {
-        state.history = state.transactions.map((transaction) => ({ id: `#${transaction.id}`, timestamp: transaction.createdAt, formattedDate: dateTimeLabel(transaction.createdAt), payment: transaction.payment, customer: transaction.customer, items: transaction.items, gross: transaction.gross, discount: transaction.discount, net: transaction.net }));
+      if (saved && typeof saved === 'object') {
+        state.inventory = Array.isArray(saved.inventory) ? saved.inventory : (Array.isArray(saved.products) ? saved.products : []);
+        state.items = Array.isArray(saved.items) ? saved.items : (Array.isArray(saved.cart) ? saved.cart : []);
+        state.credits = Array.isArray(saved.credits) ? saved.credits : [];
+        state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
+        state.stats = { ...state.stats, ...(saved.stats || {}) };
+        if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, receipts: 0, dayKey: localDayKey() };
+        if (!Array.isArray(storedHistory)) state.history = Array.isArray(saved.history) ? saved.history : [];
+        if (!Array.isArray(state.history)) state.history = [];
+        if (state.history.length === 0 && state.transactions.length) {
+          state.history = state.transactions.map((transaction) => ({ id: `#${transaction.id}`, timestamp: transaction.createdAt, formattedDate: transaction.formattedDate || dateTimeLabel(transaction.createdAt), payment: transaction.payment, customer: transaction.customer, items: transaction.items, gross: transaction.gross, discount: transaction.discount, net: transaction.net }));
+        }
+        state.activeTab = ['pos', 'inventory', 'credit'].includes(saved.activeTab) ? saved.activeTab : 'pos';
       }
-      state.activeTab = ['pos', 'inventory', 'credit'].includes(saved.activeTab) ? saved.activeTab : 'pos';
-    } catch (error) { console.warn('Saved register data could not be read.', error); }
+      syncInvoiceCounter();
+    } catch (error) { state.invoiceCounterReady = false; console.warn('Saved register data could not be read.', error); }
   }
   function totals() {
-    const gross = state.cart.reduce((sum, item) => sum + item.qty * item.price, 0);
-    const discount = state.cart.reduce((sum, item) => sum + item.discount, 0);
+    const gross = state.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+    const discount = state.items.reduce((sum, item) => sum + item.discount, 0);
     return { gross, discount, net: Math.max(0, gross - discount) };
   }
   const paymentType = () => document.querySelector('input[name="paymentType"]:checked')?.value || 'cash';
   function renderReceipt() {
-    const live = state.cart.length > 0 && !state.viewingArchive;
-    const items = live ? state.cart : (state.receipt.items || []);
+    const live = state.items.length > 0 && !state.viewingArchive;
+    const items = live ? state.items : (state.receipt.items || []);
     const sums = live ? totals() : (state.receipt.totals || { gross: 0, discount: 0, net: 0 });
     const method = live ? paymentType() : (state.receipt.payment || 'cash');
     const customer = live ? (method === 'debt' ? { name: ui.debtorName.value.trim(), phone: ui.debtorPhone.value.trim() } : null) : state.receipt.customer;
+    ui.receiptDate.textContent = state.receipt.formattedDate || dateTimeLabel(state.receipt.date);
     ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><div><strong>${escapeHtml(item.name)}</strong><small>${item.qty} × ${money.format(item.price)}${item.discount ? ` · discount ${money.format(item.discount)}` : ''}</small></div><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
     ui.rSubtotal.textContent = money.format(sums.gross); ui.rDiscount.textContent = `−${money.format(sums.discount)}`; ui.rTotal.textContent = money.format(sums.net);
     ui.receiptPayment.textContent = method === 'debt' ? 'CREDIT / BASHI' : 'CASH / KUDI HANNU';
@@ -85,22 +114,22 @@
     else { ui.receiptCustomer.hidden = true; ui.receiptCustomer.textContent = ''; }
   }
   function updateAura(amount = totals().net) {
-    if (amount > 100000) state.aura = { color: [255, 190, 80], speed: 2.25 };
-    else if (amount > 0) state.aura = { color: [70, 221, 159], speed: 1.35 };
-    else state.aura = { color: [76, 190, 255], speed: 1 };
+    if (amount > 100000) particleModel.aura = { color: [255, 190, 80], speed: 2.25 };
+    else if (amount > 0) particleModel.aura = { color: [70, 221, 159], speed: 1.35 };
+    else particleModel.aura = { color: [76, 190, 255], speed: 1 };
   }
   function renderCart() {
     const sums = totals();
-    ui.invoiceItems.innerHTML = state.cart.map((item, index) => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${money.format(item.price)} / guda</small></td><td>${item.qty}</td><td class="discount-cell">${item.discount ? `−${money.format(item.discount)}` : '—'}</td><td><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></td><td><button class="icon-button remove-line" type="button" data-index="${index}" aria-label="Cire ${escapeHtml(item.name)} daga rasiti">×</button></td></tr>`).join('');
-    ui.emptyCart.hidden = state.cart.length > 0; ui.clearCart.disabled = state.cart.length === 0;
-    const count = state.cart.reduce((sum, item) => sum + item.qty, 0); ui.cartCount.textContent = count ? `${count} abu a cikin rasiti` : 'Babu kaya tukuna';
+    ui.invoiceItems.innerHTML = state.items.map((item, index) => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${money.format(item.price)} / guda</small></td><td>${item.qty}</td><td class="discount-cell">${item.discount ? `−${money.format(item.discount)}` : '—'}</td><td><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></td><td><button class="icon-button remove-line" type="button" data-index="${index}" aria-label="Cire ${escapeHtml(item.name)} daga rasiti">×</button></td></tr>`).join('');
+    ui.emptyCart.hidden = state.items.length > 0; ui.clearCart.disabled = state.items.length === 0;
+    const count = state.items.reduce((sum, item) => sum + item.qty, 0); ui.cartCount.textContent = count ? `${count} abu a cikin rasiti` : 'Babu kaya tukuna';
     ui.calcSubtotal.textContent = money.format(sums.gross); ui.calcDiscount.textContent = `−${money.format(sums.discount)}`; ui.calcTotal.textContent = money.format(sums.net);
     updateAura(sums.net); renderReceipt();
   }
   function renderProducts() {
-    ui.productOptions.innerHTML = state.products.map((product) => `<option value="${escapeHtml(product.name)}" label="${money.format(product.price)}"></option>`).join('');
-    ui.inventoryRows.innerHTML = state.products.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td><strong>${money.format(product.price)}</strong></td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`).join('');
-    ui.emptyInventory.hidden = state.products.length > 0; ui.inventoryCount.textContent = state.products.length; ui.inventoryTotal.textContent = state.products.length;
+    ui.productOptions.innerHTML = state.inventory.map((product) => `<option value="${escapeHtml(product.name)}" label="${money.format(product.price)}"></option>`).join('');
+    ui.inventoryRows.innerHTML = state.inventory.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td><strong>${money.format(product.price)}</strong></td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`).join('');
+    ui.emptyInventory.hidden = state.inventory.length > 0; ui.inventoryCount.textContent = state.inventory.length; ui.inventoryTotal.textContent = state.inventory.length;
   }
   function renderCredits() {
     ui.creditRows.innerHTML = state.credits.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map((credit) => {
@@ -117,7 +146,8 @@
     byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
   }
   function switchTab(activeTabId, save = true) {
-    const targetId = activeTabId.startsWith('panel-') ? activeTabId : `panel-${activeTabId}`;
+    const requestedId = String(activeTabId || '');
+    const targetId = requestedId.startsWith('panel-') ? requestedId : `panel-${requestedId.replace(/^tab-/, '')}`;
     const targetPanel = byId(targetId);
     if (!targetPanel || !targetPanel.classList.contains('tab-panel')) return;
     const tabName = targetId.slice('panel-'.length);
@@ -143,6 +173,7 @@
     });
     if (save) persist();
   }
+  window.switchTab = switchTab;
   const setTab = switchTab;
   function renderAll() { renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
   function renderHistory() {
@@ -152,38 +183,59 @@
   function showArchivedReceipt(entry) {
     if (!entry) return;
     state.viewingArchive = true;
-    state.receipt = { id: entry.id, date: entry.timestamp, payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, archived: true };
-    ui.receiptId.textContent = entry.id; ui.receiptDate.textContent = entry.formattedDate; ui.receiptSeal.textContent = `SEALED ${entry.id.replace('#', '')}`;
+    state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, archived: true };
+    ui.receiptId.textContent = entry.id; ui.receiptDate.textContent = state.receipt.formattedDate; ui.receiptSeal.textContent = `SEALED ${entry.id.replace('#', '')}`;
     renderReceipt(); ui.historyModal.hidden = true; setTab('pos');
     byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function addItem(event) {
     event.preventDefault(); state.viewingArchive = false; const name = ui.search.value.trim(); const qty = Math.floor(number(ui.qty.value)); const price = number(ui.price.value); const discount = number(ui.discount.value);
     if (!name || qty < 1 || price < 0 || discount < 0 || discount > qty * price) { toast('Duba sunan kaya, adadi, farashi da rangwame.', 'error'); return; }
-    state.cart.push({ id: newId('LINE'), name, qty, price, discount }); renderCart(); persist(); triggerEntryShockwave();
+    state.items.push({ id: newId('LINE'), name, qty, price, discount }); renderCart(); persist(); triggerEntryShockwave();
     ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
   }
   function checkout() {
-    if (!state.cart.length) { toast('Saka kaya a rasiti kafin ka ajiye ciniki.', 'error'); return; }
+    if (!state.items.length) { toast('Saka kaya a rasiti kafin ka ajiye ciniki.', 'error'); return; }
     const payment = paymentType(); const customerName = ui.debtorName.value.trim(); const customerPhone = ui.debtorPhone.value.trim();
     if (payment === 'debt' && !customerName) { ui.debtorName.focus(); toast('Shigar da sunan mai bashi.', 'error'); return; }
-    const sums = totals(); const id = newId(); const createdAt = new Date().toISOString();
-    const transaction = { id, createdAt, payment, items: state.cart.map((item) => ({ ...item })), ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
-    const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate: dateTimeLabel(createdAt), payment, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
+    let serialNumber;
+    try { serialNumber = syncInvoiceCounter(); }
+    catch (error) { console.error('Invoice serial could not be synchronized.', error); toast('Ba a iya tabbatar da lambar rasiti ba. Babu ciniki da aka ajiye.', 'error'); return; }
+    const sums = totals(); const now = new Date(); const createdAt = now.toISOString(); const formattedDate = receiptTimestamp(now);
+    const id = `AR-${now.getFullYear()}-${serialNumber}`;
+    const transaction = { id, createdAt, formattedDate, payment, items: state.items.map((item) => ({ ...item })), ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
+    const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
     state.history.push(historyEntry);
     state.transactions.push(transaction); state.stats.receipts += 1;
     if (payment === 'cash') state.stats.cashRevenue += sums.net;
     else state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: 0, transactionId: id });
-    state.receipt = { id: `#${id}`, date: createdAt, payment, customer: transaction.customer, items: transaction.items, totals: sums, archived: true }; state.viewingArchive = false;
-    ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(createdAt); ui.receiptSeal.textContent = `SEALED ${id}`;
-    state.cart = []; renderAll(); persist(); toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
+    state.receipt = { id: `#${id}`, date: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items, totals: sums, archived: true }; state.viewingArchive = false;
+    ui.receiptId.textContent = state.receipt.id; ui.receiptSeal.textContent = `SEALED ${id}`;
+    state.items = [];
+    if (!persist()) {
+      state.invoiceCounterReady = false;
+      toast('Ba a tabbatar da ajiyar ciniki ba. Duba ma’ajin browser kafin sake gwadawa.', 'error');
+      renderAll();
+      return;
+    }
+    try {
+      state.nextInvoiceNumber = serialNumber + 1;
+      localStorage.setItem(INVOICE_COUNTER_KEY, String(state.nextInvoiceNumber));
+      state.invoiceCounterReady = true;
+    } catch (error) {
+      state.invoiceCounterReady = false;
+      console.error('Invoice was archived but the next serial could not be saved.', error);
+      toast('An ajiye ciniki, amma ba a iya sabunta lambar rasiti ta gaba ba.', 'error');
+    }
+    renderAll();
+    if (state.invoiceCounterReady) toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
     byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function addProduct(event) {
     event.preventDefault(); const name = ui.newProductName.value.trim(); const price = number(ui.newProductPrice.value);
     if (!name || price <= 0) { toast('Shigar da sunan kaya da ingantaccen farashi.', 'error'); return; }
-    if (state.products.some((product) => product.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { toast('Wannan kaya yana cikin ma’aji tuni.', 'error'); return; }
-    state.products.push({ id: newId('SKU'), name, price, createdAt: new Date().toISOString() }); ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
+    if (state.inventory.some((product) => product.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { toast('Wannan kaya yana cikin ma’aji tuni.', 'error'); return; }
+    state.inventory.push({ id: newId('SKU'), name, price, createdAt: new Date().toISOString() }); ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
   }
   async function exportReceipt() {
     if (!state.receipt.archived) { toast('Ajiye ciniki kafin fitar da rasiti.', 'error'); return; }
@@ -199,9 +251,9 @@
   }
   function onTableAction(event) {
     const remove = event.target.closest('.remove-line');
-    if (remove) { state.cart.splice(Number(remove.dataset.index), 1); renderCart(); persist(); return; }
+    if (remove) { state.items.splice(Number(remove.dataset.index), 1); renderCart(); persist(); return; }
     const removeProduct = event.target.closest('.delete-product');
-    if (removeProduct) { const product = state.products.find((entry) => entry.id === removeProduct.dataset.id); if (!product || !confirm(`A goge ${product.name} daga ma'aji?`)) return; state.products = state.products.filter((entry) => entry.id !== product.id); renderProducts(); persist(); return; }
+    if (removeProduct) { const product = state.inventory.find((entry) => entry.id === removeProduct.dataset.id); if (!product || !confirm(`A goge ${product.name} daga ma'aji?`)) return; state.inventory = state.inventory.filter((entry) => entry.id !== product.id); renderProducts(); persist(); return; }
     const paid = event.target.closest('.mark-paid');
     if (paid) {
       const credit = state.credits.find((entry) => entry.id === paid.dataset.id);
@@ -220,10 +272,9 @@
   ui.itemForm.addEventListener('submit', addItem);
   ui.productForm.addEventListener('submit', addProduct);
   ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); checkout(); });
-  ui.checkout.addEventListener('click', (event) => { event.preventDefault(); ui.checkoutForm.requestSubmit(); });
   ui.exportButton.addEventListener('click', exportReceipt);
   [ui.invoiceItems, ui.inventoryRows, ui.creditRows].forEach((table) => table.addEventListener('click', onTableAction));
-  ui.clearCart.addEventListener('click', () => { state.cart = []; state.viewingArchive = false; renderCart(); persist(); });
+  ui.clearCart.addEventListener('click', () => { state.items = []; state.viewingArchive = false; renderCart(); persist(); });
   ui.historyButton.addEventListener('click', () => { renderHistory(); ui.historyModal.hidden = false; });
   ui.historyList.addEventListener('click', (event) => { const button = event.target.closest('[data-history-id]'); if (button) showArchivedReceipt(state.history.find((entry) => entry.id === button.dataset.historyId)); });
   document.querySelectorAll('.tab-button[data-tab]').forEach((button) => {
@@ -268,14 +319,14 @@
       const cosY = Math.cos(rotationY), sinY = Math.sin(rotationY), x2 = x * cosY + z1 * sinY, z2 = z1 * cosY - x * sinY;
       const focalLength = Math.max(360, canvasWidth * .48), perspective = focalLength / (focalLength + z2 + 300);
       let screenX = canvasWidth / 2 + x2 * perspective, screenY = canvasHeight / 2 + y1 * perspective;
-      const dx = screenX - state.pointer.x, dy = screenY - state.pointer.y, distance = Math.hypot(dx, dy);
+      const dx = screenX - particleModel.pointer.x, dy = screenY - particleModel.pointer.y, distance = Math.hypot(dx, dy);
       if (distance < 155 && distance > 0) { const push = ((155 - distance) / 155) ** 2 * 28, angle = Math.atan2(dy, dx); screenX += Math.cos(angle) * push; screenY += Math.sin(angle) * push; }
       this.screen = { x: screenX, y: screenY, size: Math.max(.35, this.size * perspective * 2.3), alpha: Math.max(.035, Math.min(.58, (.8 - z2 / 1050) * perspective * 1.35)) };
     }
     draw() {
       const point = this.screen;
       if (!point || point.x < -8 || point.x > canvasWidth + 8 || point.y < -8 || point.y > canvasHeight + 8) return;
-      const [red, green, blue] = state.aura.color;
+      const [red, green, blue] = particleModel.aura.color;
       context.beginPath(); context.arc(point.x, point.y, point.size, 0, Math.PI * 2);
       context.fillStyle = `rgba(${red},${green},${blue},${point.alpha})`; context.shadowColor = context.fillStyle; context.shadowBlur = point.size * 7; context.fill(); context.shadowBlur = 0;
     }
@@ -289,7 +340,7 @@
     for (let index = 0; index < 72; index += 1) { const angle = Math.random() * Math.PI * 2, force = 1.5 + Math.random() * 5.5; particles.push({ x, y, vx: Math.cos(angle) * force, vy: Math.sin(angle) * force, life: 1, size: 1 + Math.random() * 3, burst: true }); }
   }
   function animateCanvas(time = 0) {
-    context.clearRect(0, 0, canvasWidth, canvasHeight); rotationX += .00055 * state.aura.speed; rotationY += .00072 * state.aura.speed;
+    context.clearRect(0, 0, canvasWidth, canvasHeight); rotationX += .00055 * particleModel.aura.speed; rotationY += .00072 * particleModel.aura.speed;
     particles.forEach((particle) => {
       if (particle.burst) { particle.x += particle.vx; particle.y += particle.vy; particle.vx *= .975; particle.vy *= .975; particle.life -= .018; context.beginPath(); context.arc(particle.x, particle.y, Math.max(0, particle.size * particle.life), 0, Math.PI * 2); context.fillStyle = `rgba(255,222,155,${Math.max(0, particle.life)})`; context.shadowColor = '#ffcd79'; context.shadowBlur = 12; context.fill(); context.shadowBlur = 0; }
       else { particle.project(time); particle.draw(); }
@@ -297,15 +348,15 @@
     particles = particles.filter((particle) => !particle.burst || particle.life > 0);
     if (!reducedMotion) requestAnimationFrame(animateCanvas);
   }
-  window.addEventListener('mousemove', (event) => { state.pointer.x = event.clientX; state.pointer.y = event.clientY; }, { passive: true });
-  window.addEventListener('mouseleave', () => { state.pointer.x = -1000; state.pointer.y = -1000; });
+  window.addEventListener('mousemove', (event) => { particleModel.pointer.x = event.clientX; particleModel.pointer.y = event.clientY; }, { passive: true });
+  window.addEventListener('mouseleave', () => { particleModel.pointer.x = -1000; particleModel.pointer.y = -1000; });
   window.addEventListener('resize', resizeCanvas, { passive: true });
-  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === HISTORY_KEY) { load(); renderAll(); } });
+  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === HISTORY_KEY || event.key === INVOICE_COUNTER_KEY) { load(); renderAll(); } });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service worker registration failed.', error));
   load();
   const latestTransaction = state.transactions[state.transactions.length - 1];
-  if (latestTransaction) state.receipt = { id: `#${latestTransaction.id}`, date: latestTransaction.createdAt, payment: latestTransaction.payment, customer: latestTransaction.customer, items: latestTransaction.items, totals: { gross: latestTransaction.gross, discount: latestTransaction.discount, net: latestTransaction.net }, archived: true };
-  else state.receipt.id = newId();
+  if (latestTransaction) state.receipt = { id: `#${latestTransaction.id}`, date: latestTransaction.createdAt, formattedDate: latestTransaction.formattedDate || receiptTimestamp(new Date(latestTransaction.createdAt)), payment: latestTransaction.payment, customer: latestTransaction.customer, items: latestTransaction.items, totals: { gross: latestTransaction.gross, discount: latestTransaction.discount, net: latestTransaction.net }, archived: true };
+  else state.receipt.id = '#AR-000000';
   ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(state.receipt.date); ui.receiptSeal.textContent = `SEALED ${state.receipt.id.replace('#', '')}`;
   renderAll(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
 })();

@@ -96,3 +96,50 @@
 	.receipt-meta{grid-template-columns:1fr 1fr;row-gap:10px}
 	.receipt-meta>div:last-child{grid-column:1/-1}
 }
+
+/* Breakpoint and overflow safety pass */
+.app-shell{display:flex;flex-direction:row;min-height:100vh}
+.sidebar{flex:0 0 256px;width:256px;min-width:0}
+.main-content{flex:1 1 auto;width:auto;min-width:0}
+.tab-nav{display:flex;width:100%;min-width:0}
+.tab-button{flex:1 1 0;min-width:0}
+.tab-panel{width:100%;min-width:0}
+.tab-panel.hidden{display:none!important}
+.table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.data-table{font-size:clamp(11px,.9vw,14px)}
+.data-table th,.data-table td{font-size:clamp(11px,.88vw,13px)}
+.manifest-card,.inventory-list-card,.credit-card,.pos-layout>*{min-width:0}
+.store-chip,.sidebar-label,.stat-card,.sidebar-footer{min-width:0}
+.store-chip strong,.sidebar-footer{overflow-wrap:anywhere}
+#checkoutForm{display:contents}
+#btnGenerate{width:100%}
+@media (min-width:1281px){
+	.app-shell{max-width:1720px;gap:30px;padding:28px}
+	.sidebar{position:sticky;top:28px;height:calc(100vh - 56px);flex-basis:270px;width:270px;overflow-y:auto}
+	.main-content{width:auto;padding-right:6px}
+}
+@media (min-width:768px) and (max-width:1280px){
+	.app-shell{gap:16px;padding:16px}
+	.sidebar{position:sticky;top:16px;height:calc(100vh - 32px);flex-basis:220px;width:220px;overflow-y:auto}
+	.main-content{width:auto}
+	.pos-layout{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:14px}
+}
+@media (max-width:767px){
+	.app-shell{flex-direction:column;padding:10px;gap:12px}
+	.sidebar{position:relative;top:auto;display:flex;width:100%;height:auto;min-height:0;flex:0 0 auto;flex-direction:column;overflow:visible;padding:13px}
+	.sidebar-nav{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+	.sidebar-nav-button{min-width:0;min-height:48px;justify-content:center;padding:6px;gap:5px;font-size:clamp(9px,2.8vw,12px);text-align:center;overflow-wrap:anywhere}
+	.main-content{width:100%;padding:0 2px}
+	.tab-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+	.tab-button{min-width:0;padding:7px 4px;gap:4px;font-size:clamp(9px,2.7vw,12px);white-space:normal}
+	.pos-layout,.inventory-layout{grid-template-columns:minmax(0,1fr)}
+	.pos-entry,.manifest-card,.inventory-form-card,.inventory-list-card,.credit-card{width:100%;min-width:0}
+	.data-table{min-width:560px;font-size:.875rem}
+	.credit-table{min-width:900px}
+}
+@media (max-width:420px){
+	.sidebar-nav-button{flex-direction:column;line-height:1.2}
+	.store-chip{max-width:100%;margin:12px 0;padding:8px}
+	.topbar{gap:8px}
+	.topbar h1{font-size:22px}
+}
