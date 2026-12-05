@@ -5,7 +5,12 @@
   const INVOICE_COUNTER_KEY = 'arewa_pos_serial_counter';
   const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
   const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
+  const LICENSE_KEY = 'hefz_license_activated';
+  const MAX_TRIAL_RECEIPTS = 10;
+  const VALID_ACTIVATION_KEYS = new Set(['HEFZ-2026-PRO', 'HEFZ-KANO-001', 'HEFZ-VIP-8899', 'HEFZ-TRADE-5050']);
   const MAX_PARTICLES = 300;
+  const RECEIPT_PAPER_WIDTHS = { '58mm': '58mm', '80mm': '80mm', a4: '100%' };
+  const RECEIPT_PAPER_FONT_SIZES = { '58mm': '8.5pt', '80mm': '9pt', a4: '10pt' };
   const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const byId = (id) => document.getElementById(id);
   const ui = {
@@ -18,19 +23,40 @@
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'),
     roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
-    storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin')
+    trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
+    storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin')
   };
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
-    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1, lastReceiptNumber: 0, invoiceCounterReady: false, viewingArchive: false, role: 'sales', settings: { storeName: 'HEFZ|TECH TRADE HOUSE', address: 'KANO, NIGERIA', phone: '' }, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
+    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1, lastReceiptNumber: 0, invoiceCounterReady: false, viewingArchive: false, role: 'sales', settings: { storeName: 'HEFZ|TECH TRADE HOUSE', address: 'KANO, NIGERIA', phone: '', paperWidth: '58mm' }, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
     receipt: { id: '', date: new Date().toISOString(), formattedDate: '', payment: 'cash', customer: null, paidAmount: 0, balanceDue: 0 }
   };
   const particleModel = { aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 } };
   const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
   const isAdmin = () => state.role === 'admin';
+  function isLicenseActivated() {
+    try { return localStorage.getItem(LICENSE_KEY) === 'true'; }
+    catch (error) { console.error('License activation status could not be read.', error); return false; }
+  }
+  function showActivationLock() {
+    if (isLicenseActivated() || ui.activationDialog.open) return;
+    ui.activationDialog.showModal();
+    ui.activationKeyInput.focus();
+  }
+  function renderLicenseState() {
+    if (isLicenseActivated()) {
+      ui.trialBanner.hidden = true;
+      if (ui.activationDialog.open) ui.activationDialog.close();
+      return;
+    }
+    const remaining = Math.max(0, MAX_TRIAL_RECEIPTS - state.lastReceiptNumber);
+    ui.trialReceiptsRemaining.textContent = String(remaining);
+    ui.trialBanner.hidden = remaining === 0;
+    if (remaining === 0) showActivationLock();
+  }
   const requireAdmin = () => {
     if (isAdmin()) return true;
     toast('Wannan aiki na Admin ne kawai.', 'error');
@@ -167,7 +193,8 @@
           state.settings = {
             storeName: typeof saved.settings.storeName === 'string' ? saved.settings.storeName : state.settings.storeName,
             address: typeof saved.settings.address === 'string' ? saved.settings.address : state.settings.address,
-            phone: typeof saved.settings.phone === 'string' ? saved.settings.phone : state.settings.phone
+            phone: typeof saved.settings.phone === 'string' ? saved.settings.phone : state.settings.phone,
+            paperWidth: Object.prototype.hasOwnProperty.call(RECEIPT_PAPER_WIDTHS, saved.settings.paperWidth) ? saved.settings.paperWidth : state.settings.paperWidth
           };
         }
         if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, receipts: 0, dayKey: localDayKey() };
@@ -197,6 +224,9 @@
     ui.settingStoreName.value = state.settings.storeName;
     ui.settingStoreAddress.value = state.settings.address;
     ui.settingStorePhone.value = state.settings.phone;
+    ui.settingPaperWidth.value = state.settings.paperWidth;
+    document.documentElement.style.setProperty('--receipt-paper-width', RECEIPT_PAPER_WIDTHS[state.settings.paperWidth] || RECEIPT_PAPER_WIDTHS['58mm']);
+    document.documentElement.style.setProperty('--receipt-print-font-size', RECEIPT_PAPER_FONT_SIZES[state.settings.paperWidth] || RECEIPT_PAPER_FONT_SIZES['58mm']);
   }
   function syncPaymentFields() {
     // Keep payment selection, customer fields, and receipt preview in sync.
@@ -342,6 +372,7 @@
     ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
   }
   function checkout() {
+    if (!isLicenseActivated() && state.lastReceiptNumber >= MAX_TRIAL_RECEIPTS) { renderLicenseState(); return; }
     if (!state.items.length) { toast('Saka kaya a rasiti kafin ka ajiye ciniki.', 'error'); return; }
     const soldQuantities = state.items.reduce((quantities, item) => {
       if (item.productId) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.qty);
@@ -396,6 +427,7 @@
       toast('An ajiye ciniki, amma ba a iya sabunta lambar rasiti ta gaba ba.', 'error');
     }
     renderAll();
+    renderLicenseState();
     if (state.invoiceCounterReady) toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
     byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -471,7 +503,8 @@
     if (!isRecord(backup.stats) || !Number.isFinite(backup.stats.cashRevenue) || !Number.isFinite(backup.stats.receipts) || typeof backup.stats.dayKey !== 'string') return false;
     if (!Number.isSafeInteger(backup.nextInvoiceNumber) || backup.nextInvoiceNumber < (backup.schemaVersion === 1 ? 1001 : 1)) return false;
     const validSettings = backup.settings === undefined || (isRecord(backup.settings) && typeof backup.settings.storeName === 'string' && backup.settings.storeName.trim() !== ''
-      && typeof backup.settings.address === 'string' && backup.settings.address.trim() !== '' && typeof backup.settings.phone === 'string');
+      && typeof backup.settings.address === 'string' && backup.settings.address.trim() !== '' && typeof backup.settings.phone === 'string'
+      && (backup.settings.paperWidth === undefined || Object.prototype.hasOwnProperty.call(RECEIPT_PAPER_WIDTHS, backup.settings.paperWidth)));
     if (!validSettings
       || (backup.schemaVersion >= 2 && (!Number.isSafeInteger(backup.lastReceiptId) || backup.lastReceiptId < 0 || !isRecord(backup.settings)))
       || (backup.schemaVersion === 3 && (!Object.prototype.hasOwnProperty.call(backup, 'adminPinRecord') || !validAdminPinRecord(backup.adminPinRecord)))) return false;
@@ -634,6 +667,30 @@
     event.target.value = '';
     importDataBackup(file);
   });
+  ui.activateLicenseButton.addEventListener('click', showActivationLock);
+  ui.activationDialog.addEventListener('cancel', (event) => event.preventDefault());
+  ui.activationForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const activationKey = ui.activationKeyInput.value.trim().toUpperCase();
+    if (!VALID_ACTIVATION_KEYS.has(activationKey)) {
+      ui.activationMessage.textContent = 'Lambar kunnawa ba daidai ba ce. (Invalid activation key.)';
+      ui.activationMessage.hidden = false;
+      ui.activationKeyInput.focus();
+      return;
+    }
+    try { localStorage.setItem(LICENSE_KEY, 'true'); }
+    catch (error) {
+      console.error('License activation could not be saved.', error);
+      ui.activationMessage.textContent = 'Ba a iya ajiye lasisi a wannan na’ura ba. (Could not save activation.)';
+      ui.activationMessage.hidden = false;
+      return;
+    }
+    ui.activationKeyInput.value = '';
+    ui.activationMessage.hidden = true;
+    ui.activationDialog.close();
+    renderLicenseState();
+    toast('Manhaja ta kunnu har abada! Na gode da kasuwanci da HEFZ|TECH.');
+  });
   ui.roleSwitch.addEventListener('click', () => {
     ui.defaultAdminPinHint.hidden = Boolean(localStorage.getItem(ADMIN_PIN_KEY));
     ui.roleModal.hidden = false;
@@ -676,8 +733,10 @@
     const storeName = ui.settingStoreName.value.trim();
     const address = ui.settingStoreAddress.value.trim();
     const phone = ui.settingStorePhone.value.trim();
+    const paperWidth = ui.settingPaperWidth.value;
     if (!storeName || !address) { toast('Shigar da sunan shago da adireshi.', 'error'); return; }
-    state.settings = { storeName, address, phone };
+    if (!Object.prototype.hasOwnProperty.call(RECEIPT_PAPER_WIDTHS, paperWidth)) { toast('Zaɓi girman takardar rasiti mai inganci.', 'error'); return; }
+    state.settings = { storeName, address, phone, paperWidth };
     renderStoreProfile();
     if (persist()) toast('An ajiye bayanan shago; za su bayyana a rasiti.');
   });
@@ -784,7 +843,10 @@
   window.addEventListener('mousemove', (event) => { particleModel.pointer.x = event.clientX; particleModel.pointer.y = event.clientY; }, { passive: true });
   window.addEventListener('mouseleave', () => { particleModel.pointer.x = -1000; particleModel.pointer.y = -1000; });
   window.addEventListener('resize', resizeCanvas, { passive: true });
-  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === HISTORY_KEY || event.key === INVOICE_COUNTER_KEY || event.key === RECEIPT_COUNTER_KEY) { load(); renderAll(); } });
+  window.addEventListener('storage', (event) => {
+    if (event.key === LICENSE_KEY) { renderLicenseState(); return; }
+    if (event.key === STORAGE_KEY || event.key === HISTORY_KEY || event.key === INVOICE_COUNTER_KEY || event.key === RECEIPT_COUNTER_KEY) { load(); renderAll(); renderLicenseState(); }
+  });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service worker registration failed.', error));
   load();
   const latestTransaction = state.transactions[state.transactions.length - 1];
@@ -795,5 +857,5 @@
   }
   else state.receipt.id = '#AR-000000';
   ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(state.receipt.date); ui.receiptSeal.textContent = `SEALED ${state.receipt.id.replace('#', '')}`;
-  renderAll(); syncPaymentFields(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
+  renderAll(); renderLicenseState(); syncPaymentFields(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
 })();
