@@ -3,26 +3,30 @@
   const STORAGE_KEY = 'arewa-retail-pos-v1';
   const HISTORY_KEY = 'past_receipts_data';
   const INVOICE_COUNTER_KEY = 'arewa_pos_serial_counter';
+  const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
+  const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
   const MAX_PARTICLES = 300;
   const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const byId = (id) => document.getElementById(id);
   const ui = {
     canvas: byId('artCanvas'), itemForm: byId('itemForm'), search: byId('productSearch'), qty: byId('itemQty'), price: byId('itemPrice'), discount: byId('itemDiscount'), productOptions: byId('productOptions'),
     invoiceItems: byId('invoiceItems'), emptyCart: byId('emptyCart'), cartCount: byId('cartCount'), clearCart: byId('clearCart'), calcSubtotal: byId('calcSubtotal'), calcDiscount: byId('calcDiscount'), calcTotal: byId('calcTotal'),
-    paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), checkout: byId('btnGenerate'), productForm: byId('inventoryForm') || byId('productForm'), checkoutForm: byId('checkoutForm'),
+    paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), cashDeposit: byId('cashDeposit'), checkout: byId('btnGenerate'), productForm: byId('inventoryForm') || byId('productForm'), checkoutForm: byId('checkoutForm'),
     newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), newProductStock: byId('newProductStock'), newProductExpiry: byId('newProductExpiry'), newProductAlert: byId('newProductAlert'), productAlerts: byId('productAlerts'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'),
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
-    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'),
-    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode')
+    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'),
+    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'),
+    adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
+    storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin')
   };
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
-    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1001, invoiceCounterReady: false, viewingArchive: false, role: 'admin', stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
-    receipt: { id: '', date: new Date().toISOString(), formattedDate: '', payment: 'cash', customer: null }
+    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1, lastReceiptNumber: 0, invoiceCounterReady: false, viewingArchive: false, role: 'sales', settings: { storeName: 'HEFZ|TECH TRADE HOUSE', address: 'KANO, NIGERIA', phone: '' }, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
+    receipt: { id: '', date: new Date().toISOString(), formattedDate: '', payment: 'cash', customer: null, paidAmount: 0, balanceDue: 0 }
   };
   const particleModel = { aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 } };
   const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -54,37 +58,87 @@
     ui.productAlerts.hidden = warnings.length === 0;
   }
   const receiptTimestamp = (date = new Date()) => {
-    const pad = (value) => String(value).padStart(2, '0');
-    return `RANAR: ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} // LOKACI: ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-  };
+  const pad = (value) => String(value).padStart(2, '0');
+  let hours = date.getHours();
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  
+  hours = hours % 12;
+  hours = hours ? hours : 12; // Idan karfe 0 (tsakar dare) ne, ya zama 12
+
+  return `RANAR: ${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} // LOKACI: ${pad(hours)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${ampm}`;
+};
+
+  function receiptNumberFromId(id) {
+    const value = String(id);
+    const currentFormat = value.match(/^#?AR-(\d{6,})$/);
+    if (currentFormat) {
+      const currentNumber = Number(currentFormat[1]);
+      return Number.isSafeInteger(currentNumber) ? currentNumber : 0;
+    }
+    const legacyFormat = value.match(/^#?AR-\d{4}-(\d+)$/);
+    if (!legacyFormat) return 0;
+    const legacyNumber = Number(legacyFormat[1]);
+    return Number.isSafeInteger(legacyNumber) ? Math.max(0, legacyNumber - 1000) : 0;
+  }
   function syncInvoiceCounter() {
-    const storedCounter = localStorage.getItem(INVOICE_COUNTER_KEY);
-    let nextNumber = storedCounter === null ? 1001 : Number(storedCounter);
-    if (!Number.isSafeInteger(nextNumber) || nextNumber < 1001) throw new Error('Saved invoice counter is invalid.');
+    // Convert legacy year-based serials into the persistent, yearless receipt sequence.
+    const savedReceiptCounter = localStorage.getItem(RECEIPT_COUNTER_KEY);
+    let lastNumber = savedReceiptCounter === null ? 0 : Number(savedReceiptCounter);
+    if (!Number.isSafeInteger(lastNumber) || lastNumber < 0) throw new Error('Saved receipt counter is invalid.');
+    const legacyCounter = localStorage.getItem(INVOICE_COUNTER_KEY);
+    if (legacyCounter !== null) {
+      const legacyNext = Number(legacyCounter);
+      if (!Number.isSafeInteger(legacyNext) || legacyNext < 1001) throw new Error('Legacy invoice counter is invalid.');
+      lastNumber = Math.max(lastNumber, legacyNext - 1001);
+    }
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     const storedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null');
     const storedTransactions = Array.isArray(saved?.transactions) ? saved.transactions : [];
     const mergeById = (entries) => Array.from(new Map(entries.filter((entry) => entry?.id).map((entry) => [entry.id, entry])).values());
     state.transactions = mergeById([...storedTransactions, ...state.transactions]);
     state.history = mergeById([...(Array.isArray(saved?.history) ? saved.history : []), ...(Array.isArray(storedHistory) ? storedHistory : []), ...state.history]);
-    const invoiceIds = [
-      ...state.transactions.map((transaction) => transaction.id),
-      ...state.history.map((entry) => entry.id),
-    ];
-    invoiceIds.forEach((id) => {
-      const match = String(id).match(/^#?AR-\d{4}-(\d+)$/);
-      if (match) nextNumber = Math.max(nextNumber, Number(match[1]) + 1);
+    [...state.transactions, ...state.history].forEach((entry) => {
+      lastNumber = Math.max(lastNumber, receiptNumberFromId(entry.id));
     });
-    state.nextInvoiceNumber = nextNumber;
-    localStorage.setItem(INVOICE_COUNTER_KEY, String(nextNumber));
+    state.lastReceiptNumber = lastNumber;
+    state.nextInvoiceNumber = lastNumber + 1;
+    localStorage.setItem(RECEIPT_COUNTER_KEY, String(lastNumber));
     state.invoiceCounterReady = true;
-    return nextNumber;
+    return state.nextInvoiceNumber;
   }
   const newId = (prefix = 'AR') => {
     const bytes = new Uint8Array(3);
     if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes); else bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
     return `${prefix}-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
   };
+  async function createAdminPinRecord(pin) {
+    // Store a salted digest instead of the PIN itself; this remains a client-side safeguard.
+    if (!window.crypto?.subtle) throw new Error('Secure PIN hashing is unavailable in this browser.');
+    const saltBytes = new Uint8Array(16);
+    window.crypto.getRandomValues(saltBytes);
+    const salt = Array.from(saltBytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${pin}`));
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return JSON.stringify({ version: 1, salt, hash });
+  }
+  function isValidAdminPinRecord(record) {
+    return record !== null && typeof record === 'object' && !Array.isArray(record)
+      && record.version === 1 && /^[a-f0-9]{32}$/.test(record.salt) && /^[a-f0-9]{64}$/.test(record.hash);
+  }
+  async function verifyAdminPin(pin) {
+    let storedRecord = localStorage.getItem(ADMIN_PIN_KEY);
+    if (!storedRecord) {
+      storedRecord = await createAdminPinRecord('1234');
+      localStorage.setItem(ADMIN_PIN_KEY, storedRecord);
+    }
+    let record;
+    try { record = JSON.parse(storedRecord); }
+    catch (error) { console.error('Stored admin PIN record is invalid.', error); return false; }
+    if (record?.version !== 1 || !/^[a-f0-9]{32}$/i.test(record.salt) || !/^[a-f0-9]{64}$/i.test(record.hash)) return false;
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${record.salt}:${pin}`));
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return hash === record.hash;
+  }
   function toast(message, kind = 'success') {
     let node = byId('appToast');
     if (!node) { node = document.createElement('div'); node.id = 'appToast'; node.className = 'app-toast'; node.setAttribute('role', 'status'); document.body.appendChild(node); }
@@ -92,7 +146,7 @@
   }
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ inventory: state.inventory, products: state.inventory, items: state.items, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, activeTab: state.activeTab }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ inventory: state.inventory, products: state.inventory, items: state.items, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, settings: state.settings, nextInvoiceNumber: state.nextInvoiceNumber, lastReceiptNumber: state.lastReceiptNumber, activeTab: state.activeTab }));
       localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
       return true;
     }
@@ -109,6 +163,13 @@
         state.credits = Array.isArray(saved.credits) ? saved.credits : [];
         state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
         state.stats = { ...state.stats, ...(saved.stats || {}) };
+        if (saved.settings && typeof saved.settings === 'object') {
+          state.settings = {
+            storeName: typeof saved.settings.storeName === 'string' ? saved.settings.storeName : state.settings.storeName,
+            address: typeof saved.settings.address === 'string' ? saved.settings.address : state.settings.address,
+            phone: typeof saved.settings.phone === 'string' ? saved.settings.phone : state.settings.phone
+          };
+        }
         if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, receipts: 0, dayKey: localDayKey() };
         if (!Array.isArray(storedHistory)) state.history = Array.isArray(saved.history) ? saved.history : [];
         if (!Array.isArray(state.history)) state.history = [];
@@ -126,15 +187,41 @@
     return { gross, discount, net: Math.max(0, gross - discount) };
   }
   const paymentType = () => document.querySelector('input[name="paymentType"]:checked')?.value || 'cash';
+  function renderStoreProfile() {
+    ui.storeName.textContent = state.settings.storeName;
+    ui.storeLocation.textContent = state.settings.address;
+    ui.receiptStoreName.textContent = state.settings.storeName;
+    ui.receiptStoreAddress.textContent = state.settings.address;
+    ui.receiptStorePhone.textContent = state.settings.phone ? `TEL: ${state.settings.phone}` : '';
+    ui.receiptStorePhone.hidden = !state.settings.phone;
+    ui.settingStoreName.value = state.settings.storeName;
+    ui.settingStoreAddress.value = state.settings.address;
+    ui.settingStorePhone.value = state.settings.phone;
+  }
+  function syncPaymentFields() {
+    // Keep payment selection, customer fields, and receipt preview in sync.
+    const debt = paymentType() === 'debt';
+    ui.debtorFields.hidden = !debt;
+    ui.debtorName.disabled = !debt;
+    ui.debtorName.required = debt;
+    ui.debtorPhone.disabled = !debt;
+    ui.cashDeposit.disabled = !debt;
+    ui.paymentRadios.forEach((radio) => radio.closest('.payment-option').classList.toggle('selected', radio.checked));
+    renderReceipt();
+  }
   function renderReceipt() {
     const live = state.items.length > 0 && !state.viewingArchive;
     const items = live ? state.items : (state.receipt.items || []);
     const sums = live ? totals() : (state.receipt.totals || { gross: 0, discount: 0, net: 0 });
     const method = live ? paymentType() : (state.receipt.payment || 'cash');
+    const paidAmount = live ? (method === 'debt' ? number(ui.cashDeposit.value) : sums.net) : number(state.receipt.paidAmount ?? sums.paidAmount ?? (method === 'debt' ? 0 : sums.net));
+    const balanceDue = live ? (method === 'debt' ? Math.max(0, sums.net - paidAmount) : 0) : number(state.receipt.balanceDue ?? sums.balanceDue ?? (method === 'debt' ? Math.max(0, sums.net - paidAmount) : 0));
     const customer = live ? (method === 'debt' ? { name: ui.debtorName.value.trim(), phone: ui.debtorPhone.value.trim() } : null) : state.receipt.customer;
     ui.receiptDate.textContent = state.receipt.formattedDate || dateTimeLabel(state.receipt.date);
     ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><div><strong>${escapeHtml(item.name)}</strong><small>${item.qty} × ${money.format(item.price)}${item.discount ? ` · discount ${money.format(item.discount)}` : ''}</small></div><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
     ui.rSubtotal.textContent = money.format(sums.gross); ui.rDiscount.textContent = `−${money.format(sums.discount)}`; ui.rTotal.textContent = money.format(sums.net);
+    ui.rPaid.textContent = money.format(paidAmount); ui.rBalance.textContent = money.format(balanceDue);
+    ui.rPaidRow.hidden = method !== 'debt'; ui.rBalanceRow.hidden = method !== 'debt';
     ui.receiptPayment.textContent = method === 'debt' ? 'CREDIT / BASHI' : 'CASH / KUDI HANNU';
     if (customer?.name) { ui.receiptCustomer.hidden = false; ui.receiptCustomer.textContent = `CUSTOMER: ${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`; }
     else { ui.receiptCustomer.hidden = true; ui.receiptCustomer.textContent = ''; }
@@ -224,7 +311,7 @@
   }
   window.switchTab = switchTab;
   const setTab = switchTab;
-  function renderAll() { applyRole(); renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
+  function renderAll() { applyRole(); renderStoreProfile(); renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
   function renderHistory() {
     ui.historyCount.textContent = String(state.history.length);
     ui.historyList.innerHTML = state.history.length ? state.history.slice().reverse().map((entry) => `<button class="history-entry" type="button" data-history-id="${escapeHtml(entry.id)}"><span class="history-entry-main"><strong>${escapeHtml(entry.id)}</strong><small>${escapeHtml(entry.customer?.name || 'Cash sale')} · ${escapeHtml(entry.formattedDate)}</small></span><span class="history-entry-side"><strong>${money.format(entry.net)}</strong><small>${entry.payment === 'debt' ? 'BASHI' : 'CASH'}</small></span></button>`).join('') : '<div class="history-empty"><span>↺</span><strong>Babu rasitin baya tukuna</strong><p>Rasitin da aka fitar za su bayyana a nan.</p></div>';
@@ -233,7 +320,10 @@
     if (!requireAdmin()) return;
     if (!entry) return;
     state.viewingArchive = true;
-    state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, archived: true };
+    const creditRecord = state.credits.find((credit) => credit.receiptId === entry.id);
+    const paidAmount = creditRecord?.paid ?? entry.paidAmount ?? (entry.payment === 'debt' ? 0 : entry.net);
+    const balanceDue = creditRecord ? Math.max(0, creditRecord.amount - creditRecord.paid) : (entry.balanceDue ?? (entry.payment === 'debt' ? Math.max(0, entry.net - paidAmount) : 0));
+    state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, paidAmount, balanceDue, archived: true };
     ui.receiptId.textContent = entry.id; ui.receiptDate.textContent = state.receipt.formattedDate; ui.receiptSeal.textContent = `SEALED ${entry.id.replace('#', '')}`;
     renderReceipt(); ui.historyModal.hidden = true; setTab('pos');
     byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -265,23 +355,30 @@
       }
     }
     const payment = paymentType(); const customerName = ui.debtorName.value.trim(); const customerPhone = ui.debtorPhone.value.trim();
+    const sums = totals();
+    const deposit = payment === 'debt' ? Number(ui.cashDeposit.value || 0) : 0;
     if (payment === 'debt' && !customerName) { ui.debtorName.focus(); toast('Shigar da sunan mai bashi.', 'error'); return; }
+    if (!Number.isFinite(deposit) || deposit < 0 || deposit > sums.net) { ui.cashDeposit.focus(); toast('Kuɗin da aka biya yanzu ya zama tsakanin sifili da jimillar ciniki.', 'error'); return; }
     let serialNumber;
     try { serialNumber = syncInvoiceCounter(); }
     catch (error) { console.error('Invoice serial could not be synchronized.', error); toast('Ba a iya tabbatar da lambar rasiti ba. Babu ciniki da aka ajiye.', 'error'); return; }
-    const sums = totals(); const now = new Date(); const createdAt = now.toISOString(); const formattedDate = receiptTimestamp(now);
-    const id = `AR-${now.getFullYear()}-${serialNumber}`;
-    const transaction = { id, createdAt, formattedDate, payment, items: state.items.map((item) => ({ ...item })), ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
-    const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
+    const now = new Date(); const createdAt = now.toISOString(); const formattedDate = receiptTimestamp(now);
+    const id = `AR-${String(serialNumber).padStart(6, '0')}`;
+    // A credit sale records its deposit as cash received and leaves only the remainder in the ledger.
+    const balanceDue = payment === 'debt' ? sums.net - deposit : 0;
+    const transaction = { id, createdAt, formattedDate, payment, paidAmount: payment === 'debt' ? deposit : sums.net, balanceDue, items: state.items.map((item) => ({ ...item })), ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
+    const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, paidAmount: transaction.paidAmount, balanceDue, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
     state.history.push(historyEntry);
     state.transactions.push(transaction); state.stats.receipts += 1;
     soldQuantities.forEach((quantity, productId) => {
       const product = state.inventory.find((entry) => entry.id === productId);
       if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) product.stockQuantity = Number(product.stockQuantity) - quantity;
     });
-    if (payment === 'cash') state.stats.cashRevenue += sums.net;
-    else state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: 0, transactionId: id });
-    state.receipt = { id: `#${id}`, date: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items, totals: sums, archived: true }; state.viewingArchive = false;
+    state.stats.cashRevenue += transaction.paidAmount;
+    if (payment === 'debt') state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: deposit, transactionId: id });
+    state.lastReceiptNumber = serialNumber;
+    state.nextInvoiceNumber = serialNumber + 1;
+    state.receipt = { id: `#${id}`, date: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items, totals: sums, paidAmount: transaction.paidAmount, balanceDue, archived: true }; state.viewingArchive = false;
     ui.receiptId.textContent = state.receipt.id; ui.receiptSeal.textContent = `SEALED ${id}`;
     state.items = [];
     if (!persist()) {
@@ -291,8 +388,7 @@
       return;
     }
     try {
-      state.nextInvoiceNumber = serialNumber + 1;
-      localStorage.setItem(INVOICE_COUNTER_KEY, String(state.nextInvoiceNumber));
+      localStorage.setItem(RECEIPT_COUNTER_KEY, String(serialNumber));
       state.invoiceCounterReady = true;
     } catch (error) {
       state.invoiceCounterReady = false;
@@ -319,9 +415,20 @@
   }
   function exportDataBackup() {
     if (!requireAdmin()) return;
+    let adminPinRecord;
+    try { adminPinRecord = JSON.parse(localStorage.getItem(ADMIN_PIN_KEY) || 'null'); }
+    catch (error) {
+      console.error('Stored admin PIN record could not be exported.', error);
+      toast('Ba a iya karanta PIN ɗin Admin domin fitar da ajiyar bayanai ba.', 'error');
+      return;
+    }
+    if (adminPinRecord !== null && !isValidAdminPinRecord(adminPinRecord)) {
+      toast('Bayanan PIN na Admin sun lalace; ba a iya fitar da ajiyar ba.', 'error');
+      return;
+    }
     const backup = {
       application: 'HEFZ|TECH Retail',
-      schemaVersion: 1,
+      schemaVersion: 3,
       exportedAt: new Date().toISOString(),
       inventory: state.inventory,
       transactions: state.transactions,
@@ -329,7 +436,10 @@
       history: state.history,
       items: state.items,
       stats: state.stats,
-      nextInvoiceNumber: state.nextInvoiceNumber
+      settings: state.settings,
+      nextInvoiceNumber: state.nextInvoiceNumber,
+      lastReceiptId: state.lastReceiptNumber,
+      adminPinRecord
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -344,27 +454,70 @@
   }
   function validateBackup(backup) {
     const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-    if (!isRecord(backup) || backup.application !== 'HEFZ|TECH Retail' || backup.schemaVersion !== 1) return false;
+    const validAdminPinRecord = (value) => value === null || isValidAdminPinRecord(value);
+    const validDate = (value) => {
+      if (value === undefined || value === null) return true;
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const [year, month, day] = value.split('-').map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+    };
+    const validTimestamp = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+    const validLine = (item) => isRecord(item) && typeof item.name === 'string' && Number.isSafeInteger(item.qty) && item.qty > 0
+      && Number.isFinite(item.price) && item.price >= 0
+      && (item.discount === undefined || (Number.isFinite(item.discount) && item.discount >= 0));
+    if (!isRecord(backup) || backup.application !== 'HEFZ|TECH Retail' || ![1, 2, 3].includes(backup.schemaVersion)) return false;
     if (!['inventory', 'transactions', 'credits', 'history', 'items'].every((key) => Array.isArray(backup[key]))) return false;
     if (!isRecord(backup.stats) || !Number.isFinite(backup.stats.cashRevenue) || !Number.isFinite(backup.stats.receipts) || typeof backup.stats.dayKey !== 'string') return false;
-    if (!Number.isSafeInteger(backup.nextInvoiceNumber) || backup.nextInvoiceNumber < 1001) return false;
-    const validInventory = backup.inventory.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price)
-      && (item.stockQuantity === null || item.stockQuantity === undefined || (Number.isSafeInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0))
-      && (item.lowStockAlert === null || item.lowStockAlert === undefined || (Number.isSafeInteger(Number(item.lowStockAlert)) && Number(item.lowStockAlert) >= 0)));
-    const validTransactions = backup.transactions.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items));
-    const validCredits = backup.credits.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.amount) && Number.isFinite(item.paid));
-    const validHistory = backup.history.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items));
-    const validCart = backup.items.every((item) => isRecord(item) && typeof item.name === 'string' && Number.isFinite(item.qty) && Number.isFinite(item.price));
+    if (!Number.isSafeInteger(backup.nextInvoiceNumber) || backup.nextInvoiceNumber < (backup.schemaVersion === 1 ? 1001 : 1)) return false;
+    const validSettings = backup.settings === undefined || (isRecord(backup.settings) && typeof backup.settings.storeName === 'string' && backup.settings.storeName.trim() !== ''
+      && typeof backup.settings.address === 'string' && backup.settings.address.trim() !== '' && typeof backup.settings.phone === 'string');
+    if (!validSettings
+      || (backup.schemaVersion >= 2 && (!Number.isSafeInteger(backup.lastReceiptId) || backup.lastReceiptId < 0 || !isRecord(backup.settings)))
+      || (backup.schemaVersion === 3 && (!Object.prototype.hasOwnProperty.call(backup, 'adminPinRecord') || !validAdminPinRecord(backup.adminPinRecord)))) return false;
+    const validTransactions = backup.transactions.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items)
+      && item.items.every(validLine) && Number.isFinite(item.gross) && Number.isFinite(item.discount) && Number.isFinite(item.net)
+      && ['cash', 'debt'].includes(item.payment) && validTimestamp(item.createdAt)
+      && (item.paidAmount === undefined || Number.isFinite(item.paidAmount)) && (item.balanceDue === undefined || Number.isFinite(item.balanceDue)));
+    const validInventory = backup.inventory.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price > 0
+      && (item.stockQuantity === null || item.stockQuantity === undefined || (Number.isSafeInteger(item.stockQuantity) && item.stockQuantity >= 0))
+      && (item.lowStockAlert === null || item.lowStockAlert === undefined || (Number.isSafeInteger(item.lowStockAlert) && item.lowStockAlert >= 0)) && validDate(item.expiryDate));
+    const validCredits = backup.credits.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.amount) && item.amount >= 0 && Number.isFinite(item.paid) && item.paid >= 0 && item.paid <= item.amount && validTimestamp(item.createdAt));
+    const validHistory = backup.history.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items)
+      && item.items.every(validLine) && Number.isFinite(item.gross) && Number.isFinite(item.discount) && Number.isFinite(item.net) && validTimestamp(item.timestamp));
+    const validCart = backup.items.every(validLine);
     return validInventory && validTransactions && validCredits && validHistory && validCart;
   }
   function mergeById(current, imported) {
     return Array.from(new Map([...current, ...imported].map((entry) => [entry.id, entry])).values());
   }
-  function importedInvoiceCounter(backup, mode) {
-    let counter = mode === 'merge' ? Math.max(state.nextInvoiceNumber, backup.nextInvoiceNumber) : backup.nextInvoiceNumber;
+  function mergeInventory(current, imported) {
+    // Prefer stable product IDs, then normalized names to merge duplicate catalogue entries.
+    const merged = [];
+    const indexesById = new Map();
+    const indexesByName = new Map();
+    const upsert = (product) => {
+      const nameKey = product.name.trim().toLocaleLowerCase();
+      const index = indexesById.get(product.id) ?? indexesByName.get(nameKey);
+      if (index === undefined) {
+        const newIndex = merged.push({ ...product }) - 1;
+        indexesById.set(product.id, newIndex);
+        indexesByName.set(nameKey, newIndex);
+        return;
+      }
+      const stableId = merged[index].id;
+      merged[index] = { ...merged[index], ...product, id: stableId };
+      indexesById.set(product.id, index);
+      indexesByName.set(nameKey, index);
+    };
+    current.forEach(upsert);
+    imported.forEach(upsert);
+    return merged;
+  }
+  function importedReceiptCounter(backup) {
+    let counter = Math.max(state.lastReceiptNumber, backup.schemaVersion >= 2 ? backup.lastReceiptId : Math.max(0, backup.nextInvoiceNumber - 1001));
     [...backup.transactions, ...backup.history].forEach((entry) => {
-      const match = String(entry.id).match(/^#?AR-\d{4}-(\d+)$/);
-      if (match) counter = Math.max(counter, Number(match[1]) + 1);
+      counter = Math.max(counter, receiptNumberFromId(entry.id));
     });
     return counter;
   }
@@ -374,34 +527,41 @@
     let backup;
     try {
       backup = JSON.parse(await file.text());
+      if (!validateBackup(backup)) throw new Error('Backup schema or required data is invalid.');
     } catch (error) {
-      console.error('Backup file could not be parsed.', error);
-      toast('Ba a iya karanta fayil ɗin ba. Tabbatar cewa JSON ɗinsa ya inganta.', 'error');
-      return;
-    }
-    if (!validateBackup(backup)) {
-      toast('Tsarin ajiyar bayanan bai dace da HEFZ|TECH ba ko kuma bayanansa sun lalace.', 'error');
+      console.error('Backup file could not be parsed or validated.', error);
+      toast('Ba a iya karanta ajiyar ba (Invalid or corrupted JSON backup). Tabbatar da tsarin HEFZ|TECH.', 'error');
       return;
     }
     const mode = ui.importMode.value;
+    if (mode === 'replace' && !window.confirm('Wannan zai goge bayanan da ke yanzu ya maye gurbinsu. Ci gaba? (This will replace current data. Continue?)')) return;
+    const lastReceiptNumber = importedReceiptCounter(backup);
     const imported = {
-      inventory: mode === 'merge' ? mergeById(state.inventory, backup.inventory) : backup.inventory,
+      inventory: mode === 'merge' ? mergeInventory(state.inventory, backup.inventory) : backup.inventory,
       transactions: mode === 'merge' ? mergeById(state.transactions, backup.transactions) : backup.transactions,
       credits: mode === 'merge' ? mergeById(state.credits, backup.credits) : backup.credits,
       history: mode === 'merge' ? mergeById(state.history, backup.history) : backup.history,
       items: mode === 'merge' ? state.items : backup.items,
       stats: mode === 'merge' ? state.stats : backup.stats,
-      nextInvoiceNumber: importedInvoiceCounter(backup, mode)
+      settings: mode === 'merge' ? state.settings : (backup.settings || state.settings),
+      lastReceiptNumber,
+      nextInvoiceNumber: lastReceiptNumber + 1
     };
     const savedState = { ...imported, products: imported.inventory, activeTab: 'pos' };
-    const oldValues = [STORAGE_KEY, HISTORY_KEY, INVOICE_COUNTER_KEY].map((key) => localStorage.getItem(key));
+    const storageKeys = [STORAGE_KEY, HISTORY_KEY, RECEIPT_COUNTER_KEY, ADMIN_PIN_KEY];
+    const oldValues = storageKeys.map((key) => localStorage.getItem(key));
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
       localStorage.setItem(HISTORY_KEY, JSON.stringify(imported.history));
-      localStorage.setItem(INVOICE_COUNTER_KEY, String(imported.nextInvoiceNumber));
+      localStorage.setItem(RECEIPT_COUNTER_KEY, String(imported.lastReceiptNumber));
+      if (backup.schemaVersion === 3 && backup.adminPinRecord) {
+        localStorage.setItem(ADMIN_PIN_KEY, JSON.stringify(backup.adminPinRecord));
+      } else if (mode === 'replace' && backup.schemaVersion === 3) {
+        localStorage.removeItem(ADMIN_PIN_KEY);
+      }
     } catch (error) {
       console.error('Backup restore could not be committed to local storage.', error);
-      [STORAGE_KEY, HISTORY_KEY, INVOICE_COUNTER_KEY].forEach((key, index) => {
+      storageKeys.forEach((key, index) => {
         try {
           if (oldValues[index] === null) localStorage.removeItem(key);
           else localStorage.setItem(key, oldValues[index]);
@@ -420,7 +580,7 @@
     try {
       const canvas = await window.html2canvas(ui.receiptContainer, { backgroundColor: '#ffffff', scale: Math.min(3, Math.max(2, devicePixelRatio || 1)), useCORS: true, logging: false });
       const blob = await new Promise((resolve, reject) => canvas.toBlob((image) => image ? resolve(image) : reject(new Error('Image encoding failed')), 'image/png'));
-      const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `Arewa-Receipt-${state.receipt.id.replace('#', '')}.png`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `HEFZTECH-RECEIPT-${state.receipt.id.replace('#', '')}.png`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
       ui.exportStatus.textContent = 'An sauke rasiti. Za ka iya aika hoton ta WhatsApp.'; toast('An sauke rasiti a matsayin hoto.');
     } catch (error) { console.error('Receipt export failed.', error); ui.exportStatus.textContent = 'An samu matsala wajen fitar da hoton.'; toast('Ba a iya fitar da hoton rasiti ba.', 'error'); }
     finally { ui.exportButton.disabled = false; }
@@ -465,6 +625,8 @@
   ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); checkout(); });
   ui.exportButton.addEventListener('click', exportReceipt);
   ui.printButton.addEventListener('click', () => window.print());
+  ui.paymentRadios.forEach((radio) => radio.addEventListener('change', syncPaymentFields));
+  [ui.debtorName, ui.debtorPhone, ui.cashDeposit].forEach((input) => input.addEventListener('input', renderReceipt));
   ui.exportBackup.addEventListener('click', exportDataBackup);
   ui.chooseBackup.addEventListener('click', () => { if (requireAdmin()) ui.backupFile.click(); });
   ui.backupFile.addEventListener('change', (event) => {
@@ -472,15 +634,71 @@
     event.target.value = '';
     importDataBackup(file);
   });
-  ui.roleSwitch.addEventListener('click', () => { ui.roleModal.hidden = false; });
-  ui.roleModal.querySelectorAll('[data-role]').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.role = button.dataset.role === 'sales' ? 'sales' : 'admin';
+  ui.roleSwitch.addEventListener('click', () => {
+    ui.defaultAdminPinHint.hidden = Boolean(localStorage.getItem(ADMIN_PIN_KEY));
+    ui.roleModal.hidden = false;
+    ui.adminPinInput.focus();
+  });
+  ui.openAdminSettings.addEventListener('click', () => {
+    if (!requireAdmin()) return;
+    ui.adminSettings.hidden = false;
+    ui.adminSettings.showModal();
+    ui.closeAdminSettings.focus();
+  });
+  ui.closeAdminSettings.addEventListener('click', () => ui.adminSettings.close());
+  ui.adminSettings.addEventListener('click', (event) => {
+    if (event.target === ui.adminSettings) ui.adminSettings.close();
+  });
+  ui.roleModal.querySelector('[data-role="sales"]').addEventListener('click', () => {
+    state.role = 'sales';
+    ui.roleModal.hidden = true;
+    renderAll();
+    toast('An shiga a matsayin Sales Boy.');
+  });
+  ui.adminLoginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const pin = ui.adminPinInput.value.trim();
+    if (!/^\d{4}$/.test(pin)) { toast('PIN na Admin ya ƙunshi lambobi huɗu.', 'error'); return; }
+    try {
+      if (!await verifyAdminPin(pin)) { toast('PIN ɗin Admin bai dace ba.', 'error'); ui.adminPinInput.select(); return; }
+      state.role = 'admin';
+      ui.adminPinInput.value = '';
       ui.roleModal.hidden = true;
-      applyRole();
       renderAll();
-      toast(state.role === 'admin' ? 'An shiga a matsayin Admin.' : 'An shiga a matsayin Sales Boy.');
-    });
+      toast('An shiga a matsayin Admin.');
+    } catch (error) {
+      console.error('Admin PIN verification failed.', error);
+      toast('Ba a iya tantance PIN ba. Duba ma’ajin browser sannan a sake gwadawa.', 'error');
+    }
+  });
+  ui.storeSettingsForm.addEventListener('submit', (event) => {
+    event.preventDefault(); if (!requireAdmin()) return;
+    const storeName = ui.settingStoreName.value.trim();
+    const address = ui.settingStoreAddress.value.trim();
+    const phone = ui.settingStorePhone.value.trim();
+    if (!storeName || !address) { toast('Shigar da sunan shago da adireshi.', 'error'); return; }
+    state.settings = { storeName, address, phone };
+    renderStoreProfile();
+    if (persist()) toast('An ajiye bayanan shago; za su bayyana a rasiti.');
+  });
+  ui.adminPinForm.addEventListener('submit', async (event) => {
+    event.preventDefault(); if (!requireAdmin()) return;
+    const currentPin = ui.currentAdminPin.value.trim();
+    const newPin = ui.newAdminPin.value.trim();
+    const confirmPin = ui.confirmAdminPin.value.trim();
+    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) { toast('Kowane PIN ya ƙunshi lambobi huɗu (Each PIN must contain exactly 4 digits).', 'error'); return; }
+    if (newPin !== confirmPin) { toast('Sabon PIN da aka maimaita ba su yi daidai ba (New PINs do not match).', 'error'); return; }
+    try {
+      if (!await verifyAdminPin(currentPin)) { toast('Tsohon PIN ba daidai ba ne (Current PIN is incorrect).', 'error'); return; }
+      const newPinRecord = await createAdminPinRecord(newPin);
+      localStorage.setItem(ADMIN_PIN_KEY, newPinRecord);
+      ui.adminPinForm.reset();
+      ui.defaultAdminPinHint.hidden = true;
+      toast('An sabunta PIN cikin nasara! (Admin PIN updated successfully.)');
+    } catch (error) {
+      console.error('Admin PIN update failed.', error);
+      toast('Ba a iya sabunta PIN ba (Could not update the PIN). Tabbatar cewa ajiyar browser tana aiki.', 'error');
+    }
   });
   ui.search.addEventListener('input', () => {
     if (!isAdmin()) {
@@ -566,12 +784,16 @@
   window.addEventListener('mousemove', (event) => { particleModel.pointer.x = event.clientX; particleModel.pointer.y = event.clientY; }, { passive: true });
   window.addEventListener('mouseleave', () => { particleModel.pointer.x = -1000; particleModel.pointer.y = -1000; });
   window.addEventListener('resize', resizeCanvas, { passive: true });
-  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === HISTORY_KEY || event.key === INVOICE_COUNTER_KEY) { load(); renderAll(); } });
+  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === HISTORY_KEY || event.key === INVOICE_COUNTER_KEY || event.key === RECEIPT_COUNTER_KEY) { load(); renderAll(); } });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service worker registration failed.', error));
   load();
   const latestTransaction = state.transactions[state.transactions.length - 1];
-  if (latestTransaction) state.receipt = { id: `#${latestTransaction.id}`, date: latestTransaction.createdAt, formattedDate: latestTransaction.formattedDate || receiptTimestamp(new Date(latestTransaction.createdAt)), payment: latestTransaction.payment, customer: latestTransaction.customer, items: latestTransaction.items, totals: { gross: latestTransaction.gross, discount: latestTransaction.discount, net: latestTransaction.net }, archived: true };
+  if (latestTransaction) {
+    const latestCredit = state.credits.find((credit) => credit.receiptId === `#${latestTransaction.id}`);
+    const paidAmount = latestCredit?.paid ?? latestTransaction.paidAmount ?? (latestTransaction.payment === 'debt' ? 0 : latestTransaction.net);
+    state.receipt = { id: `#${latestTransaction.id}`, date: latestTransaction.createdAt, formattedDate: latestTransaction.formattedDate || receiptTimestamp(new Date(latestTransaction.createdAt)), payment: latestTransaction.payment, customer: latestTransaction.customer, items: latestTransaction.items, totals: { gross: latestTransaction.gross, discount: latestTransaction.discount, net: latestTransaction.net }, paidAmount, balanceDue: latestCredit ? Math.max(0, latestCredit.amount - latestCredit.paid) : (latestTransaction.balanceDue ?? 0), archived: true };
+  }
   else state.receipt.id = '#AR-000000';
   ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(state.receipt.date); ui.receiptSeal.textContent = `SEALED ${state.receipt.id.replace('#', '')}`;
-  renderAll(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
+  renderAll(); syncPaymentFields(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
 })();
