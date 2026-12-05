@@ -10,23 +10,49 @@
     canvas: byId('artCanvas'), itemForm: byId('itemForm'), search: byId('productSearch'), qty: byId('itemQty'), price: byId('itemPrice'), discount: byId('itemDiscount'), productOptions: byId('productOptions'),
     invoiceItems: byId('invoiceItems'), emptyCart: byId('emptyCart'), cartCount: byId('cartCount'), clearCart: byId('clearCart'), calcSubtotal: byId('calcSubtotal'), calcDiscount: byId('calcDiscount'), calcTotal: byId('calcTotal'),
     paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), checkout: byId('btnGenerate'), productForm: byId('inventoryForm') || byId('productForm'), checkoutForm: byId('checkoutForm'),
-    newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'),
+    newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), newProductStock: byId('newProductStock'), newProductExpiry: byId('newProductExpiry'), newProductAlert: byId('newProductAlert'), productAlerts: byId('productAlerts'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'),
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
-    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), exportStatus: byId('exportStatus')
+    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'),
+    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode')
   };
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
-    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1001, invoiceCounterReady: false, viewingArchive: false, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
+    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1001, invoiceCounterReady: false, viewingArchive: false, role: 'admin', stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
     receipt: { id: '', date: new Date().toISOString(), formattedDate: '', payment: 'cash', customer: null }
   };
   const particleModel = { aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 } };
   const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+  const isAdmin = () => state.role === 'admin';
+  const requireAdmin = () => {
+    if (isAdmin()) return true;
+    toast('Wannan aiki na Admin ne kawai.', 'error');
+    return false;
+  };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const dateTimeLabel = (date) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+  function productWarnings(product) {
+    const warnings = [];
+    if (product.stockQuantity !== null && product.stockQuantity !== undefined && product.lowStockAlert !== null && product.lowStockAlert !== undefined && Number(product.stockQuantity) <= Number(product.lowStockAlert)) {
+      warnings.push({ kind: 'stock', text: 'Kaya sun kusa karewa' });
+    }
+    if (product.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(product.expiryDate)) {
+      const [year, month, day] = product.expiryDate.split('-').map(Number);
+      const expiry = new Date(year, month - 1, day);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const threshold = new Date(today); threshold.setDate(threshold.getDate() + 30);
+      if (expiry <= threshold) warnings.push({ kind: 'expiry', text: 'Kayan sun kusa karewa ko sun lalace' });
+    }
+    return warnings;
+  }
+  function renderProductAlerts() {
+    const warnings = state.inventory.flatMap((product) => productWarnings(product).map((warning) => ({ name: product.name, ...warning })));
+    ui.productAlerts.innerHTML = warnings.map((warning) => `<span class="alert-badge ${warning.kind}"><strong>${escapeHtml(warning.name)}:</strong> ${warning.text}</span>`).join('');
+    ui.productAlerts.hidden = warnings.length === 0;
+  }
   const receiptTimestamp = (date = new Date()) => {
     const pad = (value) => String(value).padStart(2, '0');
     return `RANAR: ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} // LOKACI: ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
@@ -127,9 +153,26 @@
     updateAura(sums.net); renderReceipt();
   }
   function renderProducts() {
-    ui.productOptions.innerHTML = state.inventory.map((product) => `<option value="${escapeHtml(product.name)}" label="${money.format(product.price)}"></option>`).join('');
-    ui.inventoryRows.innerHTML = state.inventory.map((product) => `<tr><td><strong>${escapeHtml(product.name)}</strong></td><td><strong>${money.format(product.price)}</strong></td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`).join('');
+    ui.productOptions.innerHTML = state.inventory.map((product) => {
+      const label = [money.format(product.price), ...productWarnings(product).map((warning) => warning.text)].join(' · ');
+      return `<option value="${escapeHtml(product.name)}" label="${escapeHtml(label)}"></option>`;
+    }).join('');
+    ui.inventoryRows.innerHTML = state.inventory.map((product) => {
+      const warnings = productWarnings(product).map((warning) => `<span class="alert-badge ${warning.kind}">${warning.text}</span>`).join(' ');
+      const stock = product.stockQuantity === null || product.stockQuantity === undefined ? 'Ba a ƙayyade ba' : escapeHtml(product.stockQuantity);
+      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td><td>${stock}</td><td>${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">Gyara adadi</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`;
+    }).join('');
     ui.emptyInventory.hidden = state.inventory.length > 0; ui.inventoryCount.textContent = state.inventory.length; ui.inventoryTotal.textContent = state.inventory.length;
+    renderProductAlerts();
+  }
+  function applyRole() {
+    const admin = isAdmin();
+    ui.roleBadge.textContent = admin ? 'Admin' : 'Sales Boy';
+    document.querySelectorAll('[data-admin-only]').forEach((element) => { element.hidden = !admin; });
+    ui.price.readOnly = !admin;
+    ui.discount.closest('.field').hidden = !admin;
+    if (!admin) ui.discount.value = '0';
+    if (!admin && state.activeTab !== 'pos') state.activeTab = 'pos';
   }
   function renderCredits() {
     ui.creditRows.innerHTML = state.credits.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map((credit) => {
@@ -148,10 +191,16 @@
   function switchTab(activeTabId, save = true) {
     const requestedId = String(activeTabId || '');
     const targetId = requestedId.startsWith('panel-') ? requestedId : `panel-${requestedId.replace(/^tab-/, '')}`;
-    const targetPanel = byId(targetId);
-    if (!targetPanel || !targetPanel.classList.contains('tab-panel')) return;
     const tabName = targetId.slice('panel-'.length);
-    state.activeTab = tabName;
+    if (!isAdmin() && tabName !== 'pos') {
+      toast('Sales Boy na iya amfani da POS Counter kawai.', 'error');
+      activeTabId = 'pos';
+    }
+    const safeTargetId = String(activeTabId || '').startsWith('panel-') ? String(activeTabId) : `panel-${String(activeTabId || '').replace(/^tab-/, '').replace(/^panel-/, '')}`;
+    const targetPanel = byId(safeTargetId);
+    if (!targetPanel || !targetPanel.classList.contains('tab-panel')) return;
+    const safeTabName = safeTargetId.slice('panel-'.length);
+    state.activeTab = safeTabName;
     document.querySelectorAll('.tab-panel').forEach((panel) => {
       const active = panel === targetPanel;
       panel.classList.toggle('hidden', !active);
@@ -159,14 +208,14 @@
       panel.classList.toggle('active', active);
     });
     document.querySelectorAll('.tab-button').forEach((button) => {
-      const active = button.dataset.tab === tabName;
+      const active = button.dataset.tab === safeTabName;
       button.classList.toggle('active', active);
       button.classList.toggle('inactive', !active);
       button.setAttribute('aria-selected', String(active));
       button.tabIndex = active ? 0 : -1;
     });
     document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => {
-      const active = button.dataset.view === targetId;
+      const active = button.dataset.view === safeTargetId;
       button.classList.toggle('is-active', active);
       button.classList.toggle('is-inactive', !active);
       button.setAttribute('aria-current', active ? 'page' : 'false');
@@ -175,12 +224,13 @@
   }
   window.switchTab = switchTab;
   const setTab = switchTab;
-  function renderAll() { renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
+  function renderAll() { applyRole(); renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
   function renderHistory() {
     ui.historyCount.textContent = String(state.history.length);
     ui.historyList.innerHTML = state.history.length ? state.history.slice().reverse().map((entry) => `<button class="history-entry" type="button" data-history-id="${escapeHtml(entry.id)}"><span class="history-entry-main"><strong>${escapeHtml(entry.id)}</strong><small>${escapeHtml(entry.customer?.name || 'Cash sale')} · ${escapeHtml(entry.formattedDate)}</small></span><span class="history-entry-side"><strong>${money.format(entry.net)}</strong><small>${entry.payment === 'debt' ? 'BASHI' : 'CASH'}</small></span></button>`).join('') : '<div class="history-empty"><span>↺</span><strong>Babu rasitin baya tukuna</strong><p>Rasitin da aka fitar za su bayyana a nan.</p></div>';
   }
   function showArchivedReceipt(entry) {
+    if (!requireAdmin()) return;
     if (!entry) return;
     state.viewingArchive = true;
     state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, archived: true };
@@ -189,13 +239,31 @@
     byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function addItem(event) {
-    event.preventDefault(); state.viewingArchive = false; const name = ui.search.value.trim(); const qty = Math.floor(number(ui.qty.value)); const price = number(ui.price.value); const discount = number(ui.discount.value);
+    event.preventDefault(); state.viewingArchive = false; const name = ui.search.value.trim(); const qty = Math.floor(number(ui.qty.value)); let price = number(ui.price.value); const discount = isAdmin() ? number(ui.discount.value) : 0;
+    const product = state.inventory.find((entry) => entry.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (!isAdmin() && !product) { toast('Sales Boy na iya sayar da kayan da ke ma’aji kawai.', 'error'); return; }
+    if (!isAdmin() && product) price = number(product.price);
     if (!name || qty < 1 || price < 0 || discount < 0 || discount > qty * price) { toast('Duba sunan kaya, adadi, farashi da rangwame.', 'error'); return; }
-    state.items.push({ id: newId('LINE'), name, qty, price, discount }); renderCart(); persist(); triggerEntryShockwave();
+    if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) {
+      const inCart = state.items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.qty, 0);
+      if (qty + inCart > Number(product.stockQuantity)) { toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error'); return; }
+    }
+    state.items.push({ id: newId('LINE'), ...(product ? { productId: product.id } : {}), name, qty, price, discount }); renderCart(); persist(); triggerEntryShockwave();
     ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
   }
   function checkout() {
     if (!state.items.length) { toast('Saka kaya a rasiti kafin ka ajiye ciniki.', 'error'); return; }
+    const soldQuantities = state.items.reduce((quantities, item) => {
+      if (item.productId) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.qty);
+      return quantities;
+    }, new Map());
+    for (const [productId, quantity] of soldQuantities) {
+      const product = state.inventory.find((entry) => entry.id === productId);
+      if (product && product.stockQuantity !== null && product.stockQuantity !== undefined && quantity > Number(product.stockQuantity)) {
+        toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error');
+        return;
+      }
+    }
     const payment = paymentType(); const customerName = ui.debtorName.value.trim(); const customerPhone = ui.debtorPhone.value.trim();
     if (payment === 'debt' && !customerName) { ui.debtorName.focus(); toast('Shigar da sunan mai bashi.', 'error'); return; }
     let serialNumber;
@@ -207,6 +275,10 @@
     const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
     state.history.push(historyEntry);
     state.transactions.push(transaction); state.stats.receipts += 1;
+    soldQuantities.forEach((quantity, productId) => {
+      const product = state.inventory.find((entry) => entry.id === productId);
+      if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) product.stockQuantity = Number(product.stockQuantity) - quantity;
+    });
     if (payment === 'cash') state.stats.cashRevenue += sums.net;
     else state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: 0, transactionId: id });
     state.receipt = { id: `#${id}`, date: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items, totals: sums, archived: true }; state.viewingArchive = false;
@@ -232,10 +304,114 @@
     byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function addProduct(event) {
-    event.preventDefault(); const name = ui.newProductName.value.trim(); const price = number(ui.newProductPrice.value);
+    event.preventDefault(); if (!requireAdmin()) return;
+    const name = ui.newProductName.value.trim(); const price = number(ui.newProductPrice.value);
     if (!name || price <= 0) { toast('Shigar da sunan kaya da ingantaccen farashi.', 'error'); return; }
     if (state.inventory.some((product) => product.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { toast('Wannan kaya yana cikin ma’aji tuni.', 'error'); return; }
-    state.inventory.push({ id: newId('SKU'), name, price, createdAt: new Date().toISOString() }); ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
+    const stockText = ui.newProductStock.value.trim(); const alertText = ui.newProductAlert.value.trim();
+    const stockQuantity = stockText === '' ? null : Number(stockText);
+    const lowStockAlert = alertText === '' ? null : Number(alertText);
+    if ((stockQuantity !== null && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0)) || (lowStockAlert !== null && (!Number.isSafeInteger(lowStockAlert) || lowStockAlert < 0))) {
+      toast('Adadin kaya da matakin gargaɗi su zama cikakkun lambobi marasa ƙasa da sifili.', 'error'); return;
+    }
+    state.inventory.push({ id: newId('SKU'), name, price, stockQuantity, expiryDate: ui.newProductExpiry.value || null, lowStockAlert, createdAt: new Date().toISOString() });
+    ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
+  }
+  function exportDataBackup() {
+    if (!requireAdmin()) return;
+    const backup = {
+      application: 'HEFZ|TECH Retail',
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      inventory: state.inventory,
+      transactions: state.transactions,
+      credits: state.credits,
+      history: state.history,
+      items: state.items,
+      stats: state.stats,
+      nextInvoiceNumber: state.nextInvoiceNumber
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `hefztech_backup_${localDayKey()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast('An sauke ajiyar bayanai cikin nasara.');
+  }
+  function validateBackup(backup) {
+    const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!isRecord(backup) || backup.application !== 'HEFZ|TECH Retail' || backup.schemaVersion !== 1) return false;
+    if (!['inventory', 'transactions', 'credits', 'history', 'items'].every((key) => Array.isArray(backup[key]))) return false;
+    if (!isRecord(backup.stats) || !Number.isFinite(backup.stats.cashRevenue) || !Number.isFinite(backup.stats.receipts) || typeof backup.stats.dayKey !== 'string') return false;
+    if (!Number.isSafeInteger(backup.nextInvoiceNumber) || backup.nextInvoiceNumber < 1001) return false;
+    const validInventory = backup.inventory.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price)
+      && (item.stockQuantity === null || item.stockQuantity === undefined || (Number.isSafeInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0))
+      && (item.lowStockAlert === null || item.lowStockAlert === undefined || (Number.isSafeInteger(Number(item.lowStockAlert)) && Number(item.lowStockAlert) >= 0)));
+    const validTransactions = backup.transactions.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items));
+    const validCredits = backup.credits.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.amount) && Number.isFinite(item.paid));
+    const validHistory = backup.history.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items));
+    const validCart = backup.items.every((item) => isRecord(item) && typeof item.name === 'string' && Number.isFinite(item.qty) && Number.isFinite(item.price));
+    return validInventory && validTransactions && validCredits && validHistory && validCart;
+  }
+  function mergeById(current, imported) {
+    return Array.from(new Map([...current, ...imported].map((entry) => [entry.id, entry])).values());
+  }
+  function importedInvoiceCounter(backup, mode) {
+    let counter = mode === 'merge' ? Math.max(state.nextInvoiceNumber, backup.nextInvoiceNumber) : backup.nextInvoiceNumber;
+    [...backup.transactions, ...backup.history].forEach((entry) => {
+      const match = String(entry.id).match(/^#?AR-\d{4}-(\d+)$/);
+      if (match) counter = Math.max(counter, Number(match[1]) + 1);
+    });
+    return counter;
+  }
+  async function importDataBackup(file) {
+    if (!requireAdmin()) return;
+    if (!file) return;
+    let backup;
+    try {
+      backup = JSON.parse(await file.text());
+    } catch (error) {
+      console.error('Backup file could not be parsed.', error);
+      toast('Ba a iya karanta fayil ɗin ba. Tabbatar cewa JSON ɗinsa ya inganta.', 'error');
+      return;
+    }
+    if (!validateBackup(backup)) {
+      toast('Tsarin ajiyar bayanan bai dace da HEFZ|TECH ba ko kuma bayanansa sun lalace.', 'error');
+      return;
+    }
+    const mode = ui.importMode.value;
+    const imported = {
+      inventory: mode === 'merge' ? mergeById(state.inventory, backup.inventory) : backup.inventory,
+      transactions: mode === 'merge' ? mergeById(state.transactions, backup.transactions) : backup.transactions,
+      credits: mode === 'merge' ? mergeById(state.credits, backup.credits) : backup.credits,
+      history: mode === 'merge' ? mergeById(state.history, backup.history) : backup.history,
+      items: mode === 'merge' ? state.items : backup.items,
+      stats: mode === 'merge' ? state.stats : backup.stats,
+      nextInvoiceNumber: importedInvoiceCounter(backup, mode)
+    };
+    const savedState = { ...imported, products: imported.inventory, activeTab: 'pos' };
+    const oldValues = [STORAGE_KEY, HISTORY_KEY, INVOICE_COUNTER_KEY].map((key) => localStorage.getItem(key));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(imported.history));
+      localStorage.setItem(INVOICE_COUNTER_KEY, String(imported.nextInvoiceNumber));
+    } catch (error) {
+      console.error('Backup restore could not be committed to local storage.', error);
+      [STORAGE_KEY, HISTORY_KEY, INVOICE_COUNTER_KEY].forEach((key, index) => {
+        try {
+          if (oldValues[index] === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, oldValues[index]);
+        } catch (rollbackError) { console.error(`Could not restore ${key} after failed import.`, rollbackError); }
+      });
+      toast('Ba a iya dawo da bayanan ba saboda matsalar ajiyar browser.', 'error');
+      return;
+    }
+    toast(mode === 'merge' ? 'An haɗa bayanan ajiyar cikin nasara.' : 'An maye gurbin bayanan da ajiyar cikin nasara.');
+    window.setTimeout(() => window.location.reload(), 500);
   }
   async function exportReceipt() {
     if (!state.receipt.archived) { toast('Ajiye ciniki kafin fitar da rasiti.', 'error'); return; }
@@ -253,9 +429,24 @@
     const remove = event.target.closest('.remove-line');
     if (remove) { state.items.splice(Number(remove.dataset.index), 1); renderCart(); persist(); return; }
     const removeProduct = event.target.closest('.delete-product');
-    if (removeProduct) { const product = state.inventory.find((entry) => entry.id === removeProduct.dataset.id); if (!product || !confirm(`A goge ${product.name} daga ma'aji?`)) return; state.inventory = state.inventory.filter((entry) => entry.id !== product.id); renderProducts(); persist(); return; }
+    if (removeProduct) { if (!requireAdmin()) return; const product = state.inventory.find((entry) => entry.id === removeProduct.dataset.id); if (!product || !confirm(`A goge ${product.name} daga ma'aji?`)) return; state.inventory = state.inventory.filter((entry) => entry.id !== product.id); renderProducts(); persist(); return; }
+    const adjustStock = event.target.closest('.adjust-stock');
+    if (adjustStock) {
+      if (!requireAdmin()) return;
+      const product = state.inventory.find((entry) => entry.id === adjustStock.dataset.id);
+      if (!product) return;
+      const current = product.stockQuantity === null || product.stockQuantity === undefined ? '' : String(product.stockQuantity);
+      const entered = window.prompt(`Sabon adadin ${product.name} a ma’aji:`, current);
+      if (entered === null) return;
+      const quantity = Number(entered);
+      if (entered.trim() === '' || !Number.isSafeInteger(quantity) || quantity < 0) { toast('Shigar da cikakken adadi marar ƙasa da sifili.', 'error'); return; }
+      product.stockQuantity = quantity;
+      renderProducts(); persist(); toast('An sabunta adadin kaya a ma’aji.');
+      return;
+    }
     const paid = event.target.closest('.mark-paid');
     if (paid) {
+      if (!requireAdmin()) return;
       const credit = state.credits.find((entry) => entry.id === paid.dataset.id);
       if (!credit) return;
       const balance = Math.max(0, credit.amount - credit.paid);
@@ -273,16 +464,40 @@
   ui.productForm.addEventListener('submit', addProduct);
   ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); checkout(); });
   ui.exportButton.addEventListener('click', exportReceipt);
+  ui.printButton.addEventListener('click', () => window.print());
+  ui.exportBackup.addEventListener('click', exportDataBackup);
+  ui.chooseBackup.addEventListener('click', () => { if (requireAdmin()) ui.backupFile.click(); });
+  ui.backupFile.addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    importDataBackup(file);
+  });
+  ui.roleSwitch.addEventListener('click', () => { ui.roleModal.hidden = false; });
+  ui.roleModal.querySelectorAll('[data-role]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.role = button.dataset.role === 'sales' ? 'sales' : 'admin';
+      ui.roleModal.hidden = true;
+      applyRole();
+      renderAll();
+      toast(state.role === 'admin' ? 'An shiga a matsayin Admin.' : 'An shiga a matsayin Sales Boy.');
+    });
+  });
+  ui.search.addEventListener('input', () => {
+    if (!isAdmin()) {
+      const product = state.inventory.find((entry) => entry.name.toLocaleLowerCase() === ui.search.value.trim().toLocaleLowerCase());
+      if (product) ui.price.value = String(product.price);
+    }
+  });
   [ui.invoiceItems, ui.inventoryRows, ui.creditRows].forEach((table) => table.addEventListener('click', onTableAction));
   ui.clearCart.addEventListener('click', () => { state.items = []; state.viewingArchive = false; renderCart(); persist(); });
-  ui.historyButton.addEventListener('click', () => { renderHistory(); ui.historyModal.hidden = false; });
+  ui.historyButton.addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
   ui.historyList.addEventListener('click', (event) => { const button = event.target.closest('[data-history-id]'); if (button) showArchivedReceipt(state.history.find((entry) => entry.id === button.dataset.historyId)); });
   document.querySelectorAll('.tab-button[data-tab]').forEach((button) => {
     button.addEventListener('click', () => switchTab(button.dataset.tab));
     button.addEventListener('keydown', (event) => {
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
       event.preventDefault();
-      const tabs = Array.from(document.querySelectorAll('.tab-button[data-tab]'));
+      const tabs = Array.from(document.querySelectorAll('.tab-button[data-tab]')).filter((tab) => !tab.hidden);
       const nextIndex = (tabs.indexOf(button) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
       tabs[nextIndex].focus();
       switchTab(tabs[nextIndex].dataset.tab);
@@ -290,7 +505,7 @@
   });
   document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => button.addEventListener('click', () => switchTab(button.dataset.view)));
   document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => { button.closest('[role="dialog"]').hidden = true; }));
-  [ui.historyModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog && dialog === ui.historyModal) dialog.hidden = true; }));
+  [ui.historyModal, ui.roleModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog && (dialog === ui.historyModal || dialog === ui.roleModal)) dialog.hidden = true; }));
   let deferredInstallPrompt = null;
   const hideInstallModal = () => { ui.installModal.classList.add('hidden'); ui.installModal.setAttribute('aria-hidden', 'true'); };
   const showInstallModal = () => { ui.installModal.classList.remove('hidden'); ui.installModal.removeAttribute('aria-hidden'); };
