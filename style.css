@@ -31,10 +31,11 @@
 .main-content{flex:1 1 auto;width:calc(100% - 281px);min-width:0}
 .sidebar-nav{display:grid;margin:0 0 23px;gap:6px}
 .sidebar-nav-button{display:flex;min-height:42px;align-items:center;padding:0 11px;gap:10px;border:1px solid transparent;border-radius:10px;color:#91a6b5;background:transparent;text-align:left;cursor:pointer;font:600 11px 'DM Sans',sans-serif;transition:color .18s,border-color .18s,background .18s,box-shadow .18s}
-.sidebar-nav-button>span{width:20px;text-align:center;font-size:15px}
+.sidebar-nav-icon{width:20px;flex:0 0 20px;text-align:center;font-size:15px}
+.sidebar-nav-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sidebar-nav-button:hover,.sidebar-nav-button.is-inactive:hover{border-color:rgba(148,190,215,.15);color:#e7f3f7;background:rgba(255,255,255,.035)}
 .sidebar-nav-button.is-active{border-color:rgba(93,226,180,.24);color:#dffbf0;background:linear-gradient(110deg,rgba(50,153,125,.19),rgba(48,154,173,.08));box-shadow:inset 3px 0 var(--mint)}
-.sidebar-nav-button.is-active>span{color:var(--mint)}
+.sidebar-nav-button.is-active>.sidebar-nav-icon{color:var(--mint)}
 .tab-button.inactive{border:1px solid transparent;color:#869bab}
 .tab-panel.hidden{display:none!important}
 .table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
@@ -66,7 +67,7 @@
 	.store-chip{margin:12px 0;padding:9px 8px}
 	.sidebar-nav{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 13px;gap:5px}
 	.sidebar-nav-button{min-width:0;min-height:43px;justify-content:center;padding:5px;gap:4px;font-size:clamp(8px,2.4vw,10px);text-align:center}
-	.sidebar-nav-button>span{width:auto;font-size:12px}
+	.sidebar-nav-icon{width:auto;flex-basis:auto;font-size:12px}
 	.sidebar-label{margin:0 2px 8px}
 	.stat-card{min-height:59px;margin:0;padding:7px;gap:6px}
 	.sidebar-footer{margin-top:11px}
@@ -157,7 +158,9 @@
   body::before,body::after{display:none!important}
   body *{visibility:hidden!important}
   *,*::before,*::after{animation:none!important;transition:none!important;transform:none!important}
-  #artCanvas,.sidebar,.sidebar-nav,.tab-nav,.topbar,.page-footer,.app-dialog,.install-dialog,.receipt-heading,.export-status,.app-toast{display:none!important}
+  #artCanvas,.sidebar,.sidebar-nav,.tab-nav,.topbar,.page-footer,.app-dialog:not(.receipt-dialog),.install-dialog,.receipt-heading,.export-status,.app-toast{display:none!important}
+  .receipt-dialog[open]{position:absolute!important;top:0!important;left:0!important;display:block!important;width:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;visibility:visible!important}
+  .receipt-actions{display:none!important}
   .app-shell,.main-content,#panel-pos{position:static!important;display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
   .receipt-workspace{position:absolute!important;top:0!important;left:0!important;display:block!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;visibility:visible!important}
   #receiptContainer,#receiptContainer *{visibility:visible!important;color:#000!important}
@@ -185,9 +188,126 @@
   #receiptContainer .receipt-footer{margin-top:3mm;padding-top:2mm;gap:1mm;border-top:1px solid #000}
   #receiptContainer .receipt-footer>strong{font:800 8.5pt 'Courier New',monospace!important}
   #receiptContainer .receipt-footer>span,#receiptContainer .receipt-footer>small{font-size:7pt!important}
+  .manifest-card .table-wrap{max-height:none!important;overflow:visible!important}
 }
 
 .install-later{min-width:220px;min-height:48px;margin-top:12px;padding:0 24px;border:2px solid #67d4ef;border-radius:11px;color:#f5feff;background:linear-gradient(135deg,#075766,#087c8e);box-shadow:0 0 0 3px rgba(103,212,239,.16),0 8px 24px rgba(0,0,0,.4);cursor:pointer;font-size:13px;font-weight:800;letter-spacing:.02em;transition:transform .18s,background .18s,box-shadow .18s}
 .install-later:hover{transform:translateY(-2px);border-color:#fff;color:#041b22;background:linear-gradient(135deg,#a4f6df,#67d4ef);box-shadow:0 12px 30px rgba(103,212,239,.35)}
 .install-later:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .install-later:active{transform:translateY(0) scale(.98)}
+
+[hidden]{display:none!important}
+.receipt-dialog{width:min(640px,calc(100vw - 28px));max-height:90vh;padding:18px;overflow-y:auto;overscroll-behavior:contain}
+.receipt-dialog::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.receipt-dialog .receipt-workspace{width:100%;max-width:none;margin:0}
+.receipt-dialog .receipt-heading{align-items:center; margin: 100px 0 12px;}
+.receipt-heading h2{margin-top:5px}
+.receipt-close{min-height:42px}
+.receipt-actions{display:grid;grid-template-columns:1fr 1fr;margin:0 0 12px;gap:10px}
+.receipt-actions .button{width:100%;min-height:46px}
+.receipt-paper{width:100%;box-sizing:border-box}
+.receipt-brand{padding-bottom:7px;gap:8px}
+.receipt-meta{padding:7px 0 6px;gap:6px}
+.receipt-customer{padding:4px 0}
+.receipt-items{min-height:0;padding:3px 0}
+.receipt-item{min-width:0;padding:3px 0;gap:8px}
+.receipt-item .receipt-item-label{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.receipt-item>strong:last-child{flex:0 0 auto;white-space:nowrap}
+.receipt-totals{margin-top:5px}
+.receipt-totals>div{padding:3px 0}
+.receipt-footer{margin-top:7px;padding-top:6px;gap:3px}
+.receipt-footer>small{margin-top:3px}
+.manifest-card .table-wrap{max-height:280px;overflow-y:auto;overscroll-behavior-y:contain}
+.manifest-card .data-table thead{position:sticky;top:0;z-index:1;background:#102234}
+.checkout-button{width:100%;min-height:50px;font-size:13px;font-weight:800}
+.inventory-summary{display:flex;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding:11px 14px;gap:10px;border:1px solid rgba(103,212,239,.17);border-radius:11px;background:rgba(103,212,239,.045);font-size:11px}
+.inventory-summary>strong{margin-right:auto;color:#dcebf1}
+.summary-stock{color:#f3bd73}
+.summary-expiry{color:#c6a9ff}
+.alert-badge.stock-low{border-color:rgba(239,169,91,.3);color:#ffc077;background:rgba(239,169,91,.1)}
+.alert-badge.out-of-stock,.alert-badge.expired{border-color:rgba(241,139,139,.32);color:#ffaaaa;background:rgba(241,139,139,.1)}
+.alert-badge.expiring{border-color:rgba(177,139,241,.3);color:#cbb3ff;background:rgba(152,108,224,.1)}
+.pin-feedback{margin:0;padding:11px 12px;border:1px solid;border-radius:9px;font-size:12px;font-weight:700;line-height:1.5}
+.pin-feedback[data-kind=success]{border-color:rgba(93,226,180,.34);color:#9df0ce;background:rgba(45,154,119,.14)}
+.pin-feedback[data-kind=error]{border-color:rgba(241,139,139,.34);color:#ffb1b1;background:rgba(167,52,66,.14)}
+.mobile-cart-bar{position:fixed;z-index:999;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:space-between;padding:11px max(14px,env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));gap:12px;border-top:1px solid rgba(103,212,239,.22);background:rgba(8,20,31,.97);box-shadow:0 -10px 32px rgba(0,0,0,.35);backdrop-filter:blur(14px)}
+.mobile-cart-bar>div{display:grid;min-width:0;gap:3px}
+.mobile-cart-bar strong{color:#dfeef2;font-size:11px}
+.mobile-cart-bar span{color:var(--mint);font-size:17px;font-weight:800}
+.mobile-cart-bar .button{min-height:46px;flex:0 0 auto;padding:0 14px;font-size:11px}
+body.receipt-capture #receiptContainer{width:400px!important;max-width:none!important;margin:0!important}
+body.receipt-capture .receipt-dialog{max-height:none!important;overflow:visible!important}
+body.receipt-capture .manifest-card .table-wrap{max-height:none!important;overflow:visible!important}
+@media(max-width:1023px){
+  body.has-cart-bar{padding-bottom:86px}
+  .mobile-cart-bar{display:flex}
+}
+@media(max-width:768px){
+  body{font-size:15px}
+  .input{min-height:46px;font-size:16px}
+  button{min-height:46px}
+  .button{min-height:46px;font-size:12px}
+  .icon-button{width:46px;height:46px}
+  .text-button{min-height:46px}
+  .field{font-size:15px}
+  .sidebar-nav-button,.tab-button{min-height:46px;font-size:12px}
+  .stat-card strong,#statSales,#statDebt,#statProfit{font-size:20px;font-weight:800}
+  .grand-total>strong,#rTotal{font-size:22px;font-weight:800}
+  .receipt-dialog{padding:13px}
+  .receipt-paper{padding:15px 12px}
+  .receipt-actions{gap:8px}
+  .receipt-actions .button{padding:0 6px;font-size:10px}
+  .inventory-summary{align-items:flex-start;font-size:12px}
+}
+@media print{
+  .receipt-dialog[open]{visibility:visible!important}
+  #receiptContainer{max-height:none!important}
+}
+
+.sidebar-toggle{width:40px;min-width:40px;padding:0;font-size:17px}
+.sidebar-nav-button{min-width:0;font-size:clamp(.85rem,1.1vw,.95rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-nav-button>.sidebar-nav-icon{flex:0 0 20px}
+.sidebar-nav-label{flex:1 1 auto}
+.main-content{flex:1 1 0%;width:auto;min-width:0}
+.app-shell.sidebar-collapsed .sidebar{width:68px;min-width:68px;flex:0 0 68px;padding-right:9px;padding-left:9px;overflow-x:visible}
+.app-shell.sidebar-collapsed .brand{justify-content:center;padding-right:0;padding-left:0}
+.app-shell.sidebar-collapsed .brand>span:not(.brand-mark),
+.app-shell.sidebar-collapsed .store-chip,
+.app-shell.sidebar-collapsed .sidebar-label,
+.app-shell.sidebar-collapsed .stat-card,
+.app-shell.sidebar-collapsed .history-trigger,
+.app-shell.sidebar-collapsed .sidebar-footer{display:none!important}
+.app-shell.sidebar-collapsed .sidebar-nav{width:100%;margin-right:0;margin-left:0}
+.app-shell.sidebar-collapsed .sidebar-nav-button{justify-content:center;padding:0;gap:0}
+.app-shell.sidebar-collapsed .sidebar-nav-button>.sidebar-nav-label{display:none}
+.app-shell.sidebar-collapsed .sidebar-nav-button>.sidebar-nav-icon{width:100%;flex-basis:100%;font-size:18px}
+.sidebar-backdrop{display:none}
+body.sales-mode .eyebrow,
+body.sales-mode .connection-badge{display:none!important}
+body.sales-mode .topbar{min-height:80px;padding-top:4px;padding-bottom:14px}
+body.sales-mode .topbar h1{font-size:clamp(23px,3vw,30px)}
+body.sales-mode .topbar .subheading{margin-top:5px;color:var(--mint);font-weight:700}
+body.sales-mode .topbar-actions{gap:8px}
+
+@media(min-width:768px) and (max-width:1150px){
+  .app-shell{gap:clamp(12px,1.8vw,20px)}
+  .sidebar{display:flex;flex-direction:column;gap:0;width:clamp(200px,22vw,250px);min-width:0;flex:0 0 clamp(200px,22vw,250px)}
+  .store-chip{justify-self:auto;margin:34px 0 28px;padding:13px 11px;border:1px solid var(--line);background:rgba(255,255,255,.025)}
+  .sidebar-footer{margin-top:auto}
+  .sidebar-nav-button{font-size:clamp(.85rem,1.1vw,.95rem)}
+  .main-content{flex:1;min-width:0;width:auto}
+  .topbar{align-items:flex-start;gap:12px}
+  .topbar>div{flex:1 1 0;min-width:0}
+  .topbar-actions{flex:0 1 auto;min-width:0;max-width:52%;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+}
+
+@media(max-width:767px){
+  body.sidebar-drawer-open{overflow:hidden}
+  .sidebar-backdrop:not([hidden]){position:fixed;z-index:1001;inset:0;display:block;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:rgba(1,8,15,.72);backdrop-filter:blur(3px);cursor:default}
+  .app-shell .sidebar{position:fixed;z-index:1002;top:0;right:auto;bottom:0;left:0;width:min(320px,86vw);max-width:none;height:100vh;height:100dvh;min-height:0;flex:0 0 min(320px,86vw);padding:22px 18px;transform:translateX(-105%);visibility:hidden;border-radius:0 18px 18px 0;overflow-x:hidden;overflow-y:auto;transition:transform .24s ease,visibility 0s linear .24s;will-change:transform}
+  .app-shell.sidebar-drawer-open .sidebar{transform:translateX(0);visibility:visible;transition:transform .24s ease,visibility 0s}
+  .app-shell .sidebar-nav{display:grid;width:100%;grid-template-columns:1fr;margin:0 0 13px;gap:7px}
+  .app-shell .sidebar-nav-button{min-height:48px;flex-direction:row;justify-content:flex-start;padding:0 11px;gap:10px;font-size:15px;line-height:normal;text-align:left}
+  .app-shell .sidebar-nav-button>.sidebar-nav-icon{width:20px;flex:0 0 20px;font-size:17px}
+  .app-shell .sidebar-nav-button>.sidebar-nav-label{display:block;flex:1 1 auto}
+}

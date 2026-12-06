@@ -14,17 +14,18 @@
   const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const byId = (id) => document.getElementById(id);
   const ui = {
+    appShell: byId('appShell'), sidebarToggle: byId('sidebarToggle'), sidebarBackdrop: byId('sidebarBackdrop'), pageTitle: byId('pageTitle'), pageSubtitle: byId('pageSubtitle'),
     canvas: byId('artCanvas'), itemForm: byId('itemForm'), search: byId('productSearch'), qty: byId('itemQty'), price: byId('itemPrice'), discount: byId('itemDiscount'), productOptions: byId('productOptions'),
     invoiceItems: byId('invoiceItems'), emptyCart: byId('emptyCart'), cartCount: byId('cartCount'), clearCart: byId('clearCart'), calcSubtotal: byId('calcSubtotal'), calcDiscount: byId('calcDiscount'), calcTotal: byId('calcTotal'),
     paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), cashDeposit: byId('cashDeposit'), checkout: byId('btnGenerate'), productForm: byId('inventoryForm') || byId('productForm'), checkoutForm: byId('checkoutForm'),
-    newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), newProductStock: byId('newProductStock'), newProductExpiry: byId('newProductExpiry'), newProductAlert: byId('newProductAlert'), productAlerts: byId('productAlerts'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'),
+    newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), newProductCost: byId('newProductCost'), newProductStock: byId('newProductStock'), newProductExpiry: byId('newProductExpiry'), newProductAlert: byId('newProductAlert'), productAlerts: byId('productAlerts'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'), lowStockCount: byId('lowStockCount'), expiryCount: byId('expiryCount'),
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
-    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'),
-    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'),
+    receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), receiptDialog: byId('receiptDialog'), closeReceiptDialog: byId('closeReceiptDialog'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'), mobileCartBar: byId('mobileCartBar'), mobileCartCount: byId('mobileCartCount'), mobileCartTotal: byId('mobileCartTotal'), openCartReceipt: byId('openCartReceipt'),
+    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
-    storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin')
+    storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback')
   };
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
@@ -66,15 +67,20 @@
   const dateTimeLabel = (date) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
   function productWarnings(product) {
     const warnings = [];
-    if (product.stockQuantity !== null && product.stockQuantity !== undefined && product.lowStockAlert !== null && product.lowStockAlert !== undefined && Number(product.stockQuantity) <= Number(product.lowStockAlert)) {
-      warnings.push({ kind: 'stock', text: 'Kaya sun kusa karewa' });
+    if (product.stockQuantity !== null && product.stockQuantity !== undefined) {
+      const quantity = Number(product.stockQuantity);
+      if (quantity === 0) warnings.push({ kind: 'out-of-stock', text: "🚫 Kaya sun ƙare a ma'aji (Out of Stock)" });
+      else if (product.lowStockAlert !== null && product.lowStockAlert !== undefined && quantity <= Number(product.lowStockAlert)) {
+        warnings.push({ kind: 'stock-low', text: '⚠️ Kaya sun kusa ƙarewa (Low Stock)' });
+      }
     }
     if (product.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(product.expiryDate)) {
       const [year, month, day] = product.expiryDate.split('-').map(Number);
       const expiry = new Date(year, month - 1, day);
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const threshold = new Date(today); threshold.setDate(threshold.getDate() + 30);
-      if (expiry <= threshold) warnings.push({ kind: 'expiry', text: 'Kayan sun kusa karewa ko sun lalace' });
+      if (expiry < today) warnings.push({ kind: 'expired', text: '☣️ Ya lalace / Ya wuce wa’adi (Expired)' });
+      else if (expiry <= threshold) warnings.push({ kind: 'expiring', text: '⏳ Zai lalace nan ba da daɗewa ba (Expiring Soon)' });
     }
     return warnings;
   }
@@ -82,6 +88,8 @@
     const warnings = state.inventory.flatMap((product) => productWarnings(product).map((warning) => ({ name: product.name, ...warning })));
     ui.productAlerts.innerHTML = warnings.map((warning) => `<span class="alert-badge ${warning.kind}"><strong>${escapeHtml(warning.name)}:</strong> ${warning.text}</span>`).join('');
     ui.productAlerts.hidden = warnings.length === 0;
+    ui.lowStockCount.textContent = String(state.inventory.filter((product) => productWarnings(product).some((warning) => ['stock-low', 'out-of-stock'].includes(warning.kind))).length);
+    ui.expiryCount.textContent = String(state.inventory.filter((product) => productWarnings(product).some((warning) => ['expiring', 'expired'].includes(warning.kind))).length);
   }
   const receiptTimestamp = (date = new Date()) => {
   const pad = (value) => String(value).padStart(2, '0');
@@ -203,7 +211,7 @@
         if (state.history.length === 0 && state.transactions.length) {
           state.history = state.transactions.map((transaction) => ({ id: `#${transaction.id}`, timestamp: transaction.createdAt, formattedDate: transaction.formattedDate || dateTimeLabel(transaction.createdAt), payment: transaction.payment, customer: transaction.customer, items: transaction.items, gross: transaction.gross, discount: transaction.discount, net: transaction.net }));
         }
-        state.activeTab = ['pos', 'inventory', 'credit'].includes(saved.activeTab) ? saved.activeTab : 'pos';
+        state.activeTab = 'pos';
       }
       syncInvoiceCounter();
     } catch (error) { state.invoiceCounterReady = false; console.warn('Saved register data could not be read.', error); }
@@ -247,8 +255,9 @@
     const paidAmount = live ? (method === 'debt' ? number(ui.cashDeposit.value) : sums.net) : number(state.receipt.paidAmount ?? sums.paidAmount ?? (method === 'debt' ? 0 : sums.net));
     const balanceDue = live ? (method === 'debt' ? Math.max(0, sums.net - paidAmount) : 0) : number(state.receipt.balanceDue ?? sums.balanceDue ?? (method === 'debt' ? Math.max(0, sums.net - paidAmount) : 0));
     const customer = live ? (method === 'debt' ? { name: ui.debtorName.value.trim(), phone: ui.debtorPhone.value.trim() } : null) : state.receipt.customer;
-    ui.receiptDate.textContent = state.receipt.formattedDate || dateTimeLabel(state.receipt.date);
-    ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><div><strong>${escapeHtml(item.name)}</strong><small>${item.qty} × ${money.format(item.price)}${item.discount ? ` · discount ${money.format(item.discount)}` : ''}</small></div><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
+    ui.receiptId.textContent = live ? '#DRAFT' : state.receipt.id;
+    ui.receiptDate.textContent = live ? receiptTimestamp() : (state.receipt.formattedDate || dateTimeLabel(state.receipt.date));
+    ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><strong class="receipt-item-label">${item.qty} × ${escapeHtml(item.name)}</strong><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
     ui.rSubtotal.textContent = money.format(sums.gross); ui.rDiscount.textContent = `−${money.format(sums.discount)}`; ui.rTotal.textContent = money.format(sums.net);
     ui.rPaid.textContent = money.format(paidAmount); ui.rBalance.textContent = money.format(balanceDue);
     ui.rPaidRow.hidden = method !== 'debt'; ui.rBalanceRow.hidden = method !== 'debt';
@@ -261,13 +270,25 @@
     else if (amount > 0) particleModel.aura = { color: [70, 221, 159], speed: 1.35 };
     else particleModel.aura = { color: [76, 190, 255], speed: 1 };
   }
+  function renderMobileCartBar(sums = totals()) {
+    const count = state.items.reduce((total, item) => total + item.qty, 0);
+    ui.mobileCartBar.hidden = count === 0;
+    ui.mobileCartCount.textContent = `${count} kaya a rasiti`;
+    ui.mobileCartTotal.textContent = money.format(sums.net);
+    document.body.classList.toggle('has-cart-bar', count > 0);
+  }
+  function openReceiptDialog(archived = false) {
+    if (!archived) state.viewingArchive = false;
+    renderReceipt();
+    if (!ui.receiptDialog.open) ui.receiptDialog.showModal();
+  }
   function renderCart() {
     const sums = totals();
     ui.invoiceItems.innerHTML = state.items.map((item, index) => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${money.format(item.price)} / guda</small></td><td>${item.qty}</td><td class="discount-cell">${item.discount ? `−${money.format(item.discount)}` : '—'}</td><td><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></td><td><button class="icon-button remove-line" type="button" data-index="${index}" aria-label="Cire ${escapeHtml(item.name)} daga rasiti">×</button></td></tr>`).join('');
     ui.emptyCart.hidden = state.items.length > 0; ui.clearCart.disabled = state.items.length === 0;
     const count = state.items.reduce((sum, item) => sum + item.qty, 0); ui.cartCount.textContent = count ? `${count} abu a cikin rasiti` : 'Babu kaya tukuna';
     ui.calcSubtotal.textContent = money.format(sums.gross); ui.calcDiscount.textContent = `−${money.format(sums.discount)}`; ui.calcTotal.textContent = money.format(sums.net);
-    updateAura(sums.net); renderReceipt();
+    updateAura(sums.net); renderReceipt(); renderMobileCartBar(sums);
   }
   function renderProducts() {
     ui.productOptions.innerHTML = state.inventory.map((product) => {
@@ -277,7 +298,8 @@
     ui.inventoryRows.innerHTML = state.inventory.map((product) => {
       const warnings = productWarnings(product).map((warning) => `<span class="alert-badge ${warning.kind}">${warning.text}</span>`).join(' ');
       const stock = product.stockQuantity === null || product.stockQuantity === undefined ? 'Ba a ƙayyade ba' : escapeHtml(product.stockQuantity);
-      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td><td>${stock}</td><td>${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">Gyara adadi</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`;
+      const cost = Number.isFinite(product.costPrice) ? money.format(product.costPrice) : '—';
+      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td><td data-admin-only>${cost}</td><td>${stock}</td><td>${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">Gyara adadi</button> <button class="button button-small adjust-cost" data-admin-only type="button" data-id="${escapeHtml(product.id)}">Gyara farashin sari</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`;
     }).join('');
     ui.emptyInventory.hidden = state.inventory.length > 0; ui.inventoryCount.textContent = state.inventory.length; ui.inventoryTotal.textContent = state.inventory.length;
     renderProductAlerts();
@@ -285,6 +307,11 @@
   function applyRole() {
     const admin = isAdmin();
     ui.roleBadge.textContent = admin ? 'Admin' : 'Sales Boy';
+    document.body.classList.toggle('sales-mode', !admin);
+    ui.pageTitle.textContent = admin ? 'Shagonka, cikin tsari.' : '⚡ Wurin Siyarwa';
+    ui.pageSubtitle.textContent = admin
+      ? 'Dukkan ciniki, kaya da bashi a wuri guda.'
+      : `Ciniki yau: ${state.stats.receipts} · POS Counter`;
     document.querySelectorAll('[data-admin-only]').forEach((element) => { element.hidden = !admin; });
     ui.price.readOnly = !admin;
     ui.discount.closest('.field').hidden = !admin;
@@ -301,6 +328,11 @@
   }
   function renderStats() {
     ui.statSales.textContent = money.format(state.stats.cashRevenue); ui.statDocs.textContent = String(state.stats.receipts);
+    if (!isAdmin()) ui.pageSubtitle.textContent = `Ciniki yau: ${state.stats.receipts} · POS Counter`;
+    const todayTransactions = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey());
+    ui.statProfit.textContent = todayTransactions.some((transaction) => !Number.isFinite(transaction.netProfit))
+      ? '—'
+      : money.format(todayTransactions.reduce((sum, transaction) => sum + transaction.netProfit, 0));
     ui.historyCount.textContent = String(state.history.length);
     const now = new Date(); byId('todayLabel').textContent = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short' }).format(now).toUpperCase();
     byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
@@ -355,8 +387,7 @@
     const balanceDue = creditRecord ? Math.max(0, creditRecord.amount - creditRecord.paid) : (entry.balanceDue ?? (entry.payment === 'debt' ? Math.max(0, entry.net - paidAmount) : 0));
     state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, paidAmount, balanceDue, archived: true };
     ui.receiptId.textContent = entry.id; ui.receiptDate.textContent = state.receipt.formattedDate; ui.receiptSeal.textContent = `SEALED ${entry.id.replace('#', '')}`;
-    renderReceipt(); ui.historyModal.hidden = true; setTab('pos');
-    byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    renderReceipt(); ui.historyModal.hidden = true; setTab('pos'); openReceiptDialog(true);
   }
   function addItem(event) {
     event.preventDefault(); state.viewingArchive = false; const name = ui.search.value.trim(); const qty = Math.floor(number(ui.qty.value)); let price = number(ui.price.value); const discount = isAdmin() ? number(ui.discount.value) : 0;
@@ -368,7 +399,15 @@
       const inCart = state.items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.qty, 0);
       if (qty + inCart > Number(product.stockQuantity)) { toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error'); return; }
     }
-    state.items.push({ id: newId('LINE'), ...(product ? { productId: product.id } : {}), name, qty, price, discount }); renderCart(); persist(); triggerEntryShockwave();
+    const matchingLine = state.items.find((item) => (product ? item.productId === product.id : !item.productId && item.name.toLocaleLowerCase() === name.toLocaleLowerCase())
+      && item.price === price && (item.discountEach ?? item.discount) === discount);
+    if (matchingLine) {
+      matchingLine.qty += qty;
+      matchingLine.discount += discount;
+    } else {
+      state.items.push({ id: newId('LINE'), ...(product ? { productId: product.id } : {}), name, qty, price, discount, discountEach: discount });
+    }
+    renderCart(); persist(); triggerEntryShockwave();
     ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
   }
   function checkout() {
@@ -397,7 +436,14 @@
     const id = `AR-${String(serialNumber).padStart(6, '0')}`;
     // A credit sale records its deposit as cash received and leaves only the remainder in the ledger.
     const balanceDue = payment === 'debt' ? sums.net - deposit : 0;
-    const transaction = { id, createdAt, formattedDate, payment, paidAmount: payment === 'debt' ? deposit : sums.net, balanceDue, items: state.items.map((item) => ({ ...item })), ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
+    const transactionItems = state.items.map((item) => {
+      const product = item.productId ? state.inventory.find((entry) => entry.id === item.productId) : null;
+      return { ...item, costPrice: Number.isFinite(product?.costPrice) ? product.costPrice : null };
+    });
+    const netProfit = transactionItems.every((item) => Number.isFinite(item.costPrice))
+      ? transactionItems.reduce((sum, item) => sum + item.qty * (item.price - item.costPrice) - item.discount, 0)
+      : null;
+    const transaction = { id, createdAt, formattedDate, payment, paidAmount: payment === 'debt' ? deposit : sums.net, balanceDue, items: transactionItems, netProfit, ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
     const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, paidAmount: transaction.paidAmount, balanceDue, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
     state.history.push(historyEntry);
     state.transactions.push(transaction); state.stats.receipts += 1;
@@ -427,14 +473,15 @@
       toast('An ajiye ciniki, amma ba a iya sabunta lambar rasiti ta gaba ba.', 'error');
     }
     renderAll();
+    openReceiptDialog(true);
     renderLicenseState();
     if (state.invoiceCounterReady) toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
-    byId('receiptHeading').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function addProduct(event) {
     event.preventDefault(); if (!requireAdmin()) return;
-    const name = ui.newProductName.value.trim(); const price = number(ui.newProductPrice.value);
+    const name = ui.newProductName.value.trim(); const price = number(ui.newProductPrice.value); const costPrice = Number(ui.newProductCost.value);
     if (!name || price <= 0) { toast('Shigar da sunan kaya da ingantaccen farashi.', 'error'); return; }
+    if (!Number.isFinite(costPrice) || costPrice < 0) { toast('Shigar da ingantaccen farashin sari.', 'error'); return; }
     if (state.inventory.some((product) => product.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { toast('Wannan kaya yana cikin ma’aji tuni.', 'error'); return; }
     const stockText = ui.newProductStock.value.trim(); const alertText = ui.newProductAlert.value.trim();
     const stockQuantity = stockText === '' ? null : Number(stockText);
@@ -442,7 +489,7 @@
     if ((stockQuantity !== null && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0)) || (lowStockAlert !== null && (!Number.isSafeInteger(lowStockAlert) || lowStockAlert < 0))) {
       toast('Adadin kaya da matakin gargaɗi su zama cikakkun lambobi marasa ƙasa da sifili.', 'error'); return;
     }
-    state.inventory.push({ id: newId('SKU'), name, price, stockQuantity, expiryDate: ui.newProductExpiry.value || null, lowStockAlert, createdAt: new Date().toISOString() });
+    state.inventory.push({ id: newId('SKU'), name, price, costPrice, stockQuantity, expiryDate: ui.newProductExpiry.value || null, lowStockAlert, createdAt: new Date().toISOString() });
     ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
   }
   function exportDataBackup() {
@@ -497,7 +544,9 @@
     const validTimestamp = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
     const validLine = (item) => isRecord(item) && typeof item.name === 'string' && Number.isSafeInteger(item.qty) && item.qty > 0
       && Number.isFinite(item.price) && item.price >= 0
-      && (item.discount === undefined || (Number.isFinite(item.discount) && item.discount >= 0));
+      && (item.discount === undefined || (Number.isFinite(item.discount) && item.discount >= 0))
+      && (item.discountEach === undefined || (Number.isFinite(item.discountEach) && item.discountEach >= 0))
+      && (item.costPrice === undefined || item.costPrice === null || (Number.isFinite(item.costPrice) && item.costPrice >= 0));
     if (!isRecord(backup) || backup.application !== 'HEFZ|TECH Retail' || ![1, 2, 3].includes(backup.schemaVersion)) return false;
     if (!['inventory', 'transactions', 'credits', 'history', 'items'].every((key) => Array.isArray(backup[key]))) return false;
     if (!isRecord(backup.stats) || !Number.isFinite(backup.stats.cashRevenue) || !Number.isFinite(backup.stats.receipts) || typeof backup.stats.dayKey !== 'string') return false;
@@ -511,8 +560,10 @@
     const validTransactions = backup.transactions.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items)
       && item.items.every(validLine) && Number.isFinite(item.gross) && Number.isFinite(item.discount) && Number.isFinite(item.net)
       && ['cash', 'debt'].includes(item.payment) && validTimestamp(item.createdAt)
-      && (item.paidAmount === undefined || Number.isFinite(item.paidAmount)) && (item.balanceDue === undefined || Number.isFinite(item.balanceDue)));
+      && (item.paidAmount === undefined || Number.isFinite(item.paidAmount)) && (item.balanceDue === undefined || Number.isFinite(item.balanceDue))
+      && (item.netProfit === undefined || item.netProfit === null || Number.isFinite(item.netProfit)));
     const validInventory = backup.inventory.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price > 0
+      && (item.costPrice === undefined || item.costPrice === null || (Number.isFinite(item.costPrice) && item.costPrice >= 0))
       && (item.stockQuantity === null || item.stockQuantity === undefined || (Number.isSafeInteger(item.stockQuantity) && item.stockQuantity >= 0))
       && (item.lowStockAlert === null || item.lowStockAlert === undefined || (Number.isSafeInteger(item.lowStockAlert) && item.lowStockAlert >= 0)) && validDate(item.expiryDate));
     const validCredits = backup.credits.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.amount) && item.amount >= 0 && Number.isFinite(item.paid) && item.paid >= 0 && item.paid <= item.amount && validTimestamp(item.createdAt));
@@ -611,12 +662,13 @@
     if (!window.html2canvas) { toast('Hoton rasiti bai samu ba. Duba haɗin intanet sannan ka sake gwadawa.', 'error'); return; }
     ui.exportButton.disabled = true; ui.exportStatus.textContent = 'Ana shirya hoton rasiti…';
     try {
-      const canvas = await window.html2canvas(ui.receiptContainer, { backgroundColor: '#ffffff', scale: Math.min(3, Math.max(2, devicePixelRatio || 1)), useCORS: true, logging: false });
+      document.body.classList.add('receipt-capture');
+      const canvas = await window.html2canvas(ui.receiptContainer, { backgroundColor: '#ffffff', width: 400, height: null, scale: 2, windowWidth: 400, useCORS: true, logging: false });
       const blob = await new Promise((resolve, reject) => canvas.toBlob((image) => image ? resolve(image) : reject(new Error('Image encoding failed')), 'image/png'));
       const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `HEFZTECH-RECEIPT-${state.receipt.id.replace('#', '')}.png`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
       ui.exportStatus.textContent = 'An sauke rasiti. Za ka iya aika hoton ta WhatsApp.'; toast('An sauke rasiti a matsayin hoto.');
     } catch (error) { console.error('Receipt export failed.', error); ui.exportStatus.textContent = 'An samu matsala wajen fitar da hoton.'; toast('Ba a iya fitar da hoton rasiti ba.', 'error'); }
-    finally { ui.exportButton.disabled = false; }
+    finally { document.body.classList.remove('receipt-capture'); ui.exportButton.disabled = false; }
   }
   function onTableAction(event) {
     const remove = event.target.closest('.remove-line');
@@ -635,6 +687,19 @@
       if (entered.trim() === '' || !Number.isSafeInteger(quantity) || quantity < 0) { toast('Shigar da cikakken adadi marar ƙasa da sifili.', 'error'); return; }
       product.stockQuantity = quantity;
       renderProducts(); persist(); toast('An sabunta adadin kaya a ma’aji.');
+      return;
+    }
+    const adjustCost = event.target.closest('.adjust-cost');
+    if (adjustCost) {
+      if (!requireAdmin()) return;
+      const product = state.inventory.find((entry) => entry.id === adjustCost.dataset.id);
+      if (!product) return;
+      const entered = window.prompt(`Sabon farashin sari na ${product.name}:`, Number.isFinite(product.costPrice) ? String(product.costPrice) : '');
+      if (entered === null) return;
+      const costPrice = Number(entered);
+      if (entered.trim() === '' || !Number.isFinite(costPrice) || costPrice < 0) { toast('Shigar da farashin sari mai inganci.', 'error'); return; }
+      product.costPrice = costPrice;
+      renderProducts(); persist(); toast('An sabunta farashin sari.');
       return;
     }
     const paid = event.target.closest('.mark-paid');
@@ -658,6 +723,9 @@
   ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); checkout(); });
   ui.exportButton.addEventListener('click', exportReceipt);
   ui.printButton.addEventListener('click', () => window.print());
+  ui.closeReceiptDialog.addEventListener('click', () => ui.receiptDialog.close());
+  ui.receiptDialog.addEventListener('click', (event) => { if (event.target === ui.receiptDialog) ui.receiptDialog.close(); });
+  ui.openCartReceipt.addEventListener('click', () => openReceiptDialog(false));
   ui.paymentRadios.forEach((radio) => radio.addEventListener('change', syncPaymentFields));
   [ui.debtorName, ui.debtorPhone, ui.cashDeposit].forEach((input) => input.addEventListener('input', renderReceipt));
   ui.exportBackup.addEventListener('click', exportDataBackup);
@@ -745,18 +813,26 @@
     const currentPin = ui.currentAdminPin.value.trim();
     const newPin = ui.newAdminPin.value.trim();
     const confirmPin = ui.confirmAdminPin.value.trim();
-    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) { toast('Kowane PIN ya ƙunshi lambobi huɗu (Each PIN must contain exactly 4 digits).', 'error'); return; }
-    if (newPin !== confirmPin) { toast('Sabon PIN da aka maimaita ba su yi daidai ba (New PINs do not match).', 'error'); return; }
+    const showPinFeedback = (message, kind) => {
+      ui.pinFeedback.textContent = message;
+      ui.pinFeedback.dataset.kind = kind;
+      ui.pinFeedback.hidden = false;
+    };
+    if (!/^\d{4}$/.test(newPin)) { showPinFeedback('⚠️ Sabon PIN dole ya zama lambobi 4 ne kawai.', 'error'); return; }
+    if (newPin !== confirmPin) { showPinFeedback('⚠️ Sabon PIN da tabbatarwa ba su yi daidai ba.', 'error'); return; }
     try {
-      if (!await verifyAdminPin(currentPin)) { toast('Tsohon PIN ba daidai ba ne (Current PIN is incorrect).', 'error'); return; }
+      if (!/^\d{4}$/.test(currentPin) || !await verifyAdminPin(currentPin)) {
+        showPinFeedback('❌ Tsohon PIN ba daidai ba ne.', 'error');
+        return;
+      }
       const newPinRecord = await createAdminPinRecord(newPin);
       localStorage.setItem(ADMIN_PIN_KEY, newPinRecord);
       ui.adminPinForm.reset();
+      showPinFeedback('✅ An sauya PIN cikin nasara! Sabon PIN ɗinka ya fara aiki.', 'success');
       ui.defaultAdminPinHint.hidden = true;
-      toast('An sabunta PIN cikin nasara! (Admin PIN updated successfully.)');
     } catch (error) {
       console.error('Admin PIN update failed.', error);
-      toast('Ba a iya sabunta PIN ba (Could not update the PIN). Tabbatar cewa ajiyar browser tana aiki.', 'error');
+      showPinFeedback('Ba a iya sabunta PIN ba. Duba ajiyar browser sannan a sake gwadawa.', 'error');
     }
   });
   ui.search.addEventListener('input', () => {
@@ -780,7 +856,48 @@
       switchTab(tabs[nextIndex].dataset.tab);
     });
   });
-  document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => button.addEventListener('click', () => switchTab(button.dataset.view)));
+  const isMobileSidebar = () => window.matchMedia('(max-width: 767px)').matches;
+  function syncSidebarToggle() {
+    const mobile = isMobileSidebar();
+    const expanded = mobile ? ui.appShell.classList.contains('sidebar-drawer-open') : !ui.appShell.classList.contains('sidebar-collapsed');
+    document.body.classList.toggle('sidebar-drawer-open', mobile && expanded);
+    ui.sidebarToggle.setAttribute('aria-expanded', String(expanded));
+    ui.sidebarToggle.setAttribute('aria-label', mobile ? (expanded ? 'Rufe menu' : 'Buɗe menu') : (expanded ? 'Rufe sidebar' : 'Buɗe sidebar'));
+    ui.sidebarToggle.title = mobile ? (expanded ? 'Rufe menu' : 'Buɗe menu') : (expanded ? 'Rufe sidebar' : 'Buɗe sidebar');
+    ui.sidebarBackdrop.hidden = !mobile || !expanded;
+  }
+  function closeSidebarDrawer(restoreFocus = true) {
+    if (!ui.appShell.classList.contains('sidebar-drawer-open')) return;
+    ui.appShell.classList.remove('sidebar-drawer-open');
+    syncSidebarToggle();
+    if (restoreFocus) ui.sidebarToggle.focus();
+  }
+  ui.sidebarToggle.addEventListener('click', () => {
+    if (isMobileSidebar()) {
+      ui.appShell.classList.toggle('sidebar-drawer-open');
+      syncSidebarToggle();
+      if (ui.appShell.classList.contains('sidebar-drawer-open')) {
+        ui.appShell.querySelector('.sidebar-nav-button:not([hidden])')?.focus();
+      }
+      return;
+    }
+    ui.appShell.classList.toggle('sidebar-collapsed');
+    syncSidebarToggle();
+  });
+  ui.sidebarBackdrop.addEventListener('click', () => closeSidebarDrawer());
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && ui.appShell.classList.contains('sidebar-drawer-open')) closeSidebarDrawer();
+  });
+  window.addEventListener('resize', () => {
+    if (isMobileSidebar()) ui.appShell.classList.remove('sidebar-collapsed');
+    else ui.appShell.classList.remove('sidebar-drawer-open');
+    syncSidebarToggle();
+  }, { passive: true });
+  syncSidebarToggle();
+  document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => button.addEventListener('click', () => {
+    switchTab(button.dataset.view);
+    if (isMobileSidebar()) closeSidebarDrawer(false);
+  }));
   document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => { button.closest('[role="dialog"]').hidden = true; }));
   [ui.historyModal, ui.roleModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog && (dialog === ui.historyModal || dialog === ui.roleModal)) dialog.hidden = true; }));
   let deferredInstallPrompt = null;
