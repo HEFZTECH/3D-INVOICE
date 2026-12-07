@@ -210,15 +210,19 @@
 .receipt-meta{padding:7px 0 6px;gap:6px}
 .receipt-customer{padding:4px 0}
 .receipt-items{min-height:0;padding:3px 0}
-.receipt-item{min-width:0;padding:3px 0;gap:8px}
-.receipt-item .receipt-item-label{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.receipt-item>strong:last-child{flex:0 0 auto;white-space:nowrap}
+.receipt-item{min-width:0;align-items:flex-start;padding:3px 0;gap:8px}
+.receipt-item-details{min-width:0;flex:1 1 auto}
+.receipt-item .receipt-item-label{display:block;min-width:0;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;white-space:normal}
+.receipt-item-discount{color:#8a6d55!important}
+.receipt-item>strong:last-child{flex:0 0 auto;white-space:nowrap;text-align:right}
 .receipt-totals{margin-top:5px}
 .receipt-totals>div{padding:3px 0}
 .receipt-footer{margin-top:7px;padding-top:6px;gap:3px}
 .receipt-footer>small{margin-top:3px}
 .manifest-card .table-wrap{max-height:280px;overflow-y:auto;overscroll-behavior-y:contain}
 .manifest-card .data-table thead{position:sticky;top:0;z-index:1;background:#102234}
+.inventory-list-card .table-wrap{max-height:576px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain}
+.inventory-list-card .data-table thead th{position:sticky;top:0;z-index:2;background:#102234}
 .checkout-button{width:100%;min-height:50px;font-size:13px;font-weight:800}
 .inventory-summary{display:flex;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding:11px 14px;gap:10px;border:1px solid rgba(103,212,239,.17);border-radius:11px;background:rgba(103,212,239,.045);font-size:11px}
 .inventory-summary>strong{margin-right:auto;color:#dcebf1}

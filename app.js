@@ -257,7 +257,7 @@
     const customer = live ? (method === 'debt' ? { name: ui.debtorName.value.trim(), phone: ui.debtorPhone.value.trim() } : null) : state.receipt.customer;
     ui.receiptId.textContent = live ? '#DRAFT' : state.receipt.id;
     ui.receiptDate.textContent = live ? receiptTimestamp() : (state.receipt.formattedDate || dateTimeLabel(state.receipt.date));
-    ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><strong class="receipt-item-label">${item.qty} × ${escapeHtml(item.name)}</strong><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
+    ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><div class="receipt-item-details"><strong class="receipt-item-label">${escapeHtml(item.name)} (${item.qty} x ${money.format(item.price)})</strong>${item.discount > 0 ? `<small class="receipt-item-discount">−${money.format(item.discount)}</small>` : ''}</div><strong class="receipt-item-total">${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
     ui.rSubtotal.textContent = money.format(sums.gross); ui.rDiscount.textContent = `−${money.format(sums.discount)}`; ui.rTotal.textContent = money.format(sums.net);
     ui.rPaid.textContent = money.format(paidAmount); ui.rBalance.textContent = money.format(balanceDue);
     ui.rPaidRow.hidden = method !== 'debt'; ui.rBalanceRow.hidden = method !== 'debt';
@@ -326,13 +326,20 @@
     ui.emptyCredit.hidden = state.credits.length > 0; ui.creditCount.textContent = state.credits.filter((credit) => credit.amount > credit.paid).length; ui.ledgerCount.textContent = state.credits.length;
     const debt = state.credits.reduce((sum, credit) => sum + Math.max(0, credit.amount - credit.paid), 0); ui.ledgerDebtTotal.textContent = money.format(debt); ui.statDebt.textContent = money.format(debt);
   }
+  function calculateNetProfit(items) {
+    return items.reduce((profit, item) => {
+      const costPrice = Number.isFinite(item.costPrice) ? item.costPrice : 0;
+      if (costPrice <= 0) return profit;
+      const discount = Number.isFinite(item.discount) ? item.discount : 0;
+      return profit + (item.price - costPrice) * item.qty - discount;
+    }, 0);
+  }
   function renderStats() {
     ui.statSales.textContent = money.format(state.stats.cashRevenue); ui.statDocs.textContent = String(state.stats.receipts);
     if (!isAdmin()) ui.pageSubtitle.textContent = `Ciniki yau: ${state.stats.receipts} · POS Counter`;
     const todayTransactions = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey());
-    ui.statProfit.textContent = todayTransactions.some((transaction) => !Number.isFinite(transaction.netProfit))
-      ? '—'
-      : money.format(todayTransactions.reduce((sum, transaction) => sum + transaction.netProfit, 0));
+    const todayProfit = todayTransactions.reduce((sum, transaction) => sum + calculateNetProfit(Array.isArray(transaction.items) ? transaction.items : []), 0);
+    ui.statProfit.textContent = money.format(todayProfit);
     ui.historyCount.textContent = String(state.history.length);
     const now = new Date(); byId('todayLabel').textContent = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short' }).format(now).toUpperCase();
     byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
@@ -394,18 +401,19 @@
     const product = state.inventory.find((entry) => entry.name.toLocaleLowerCase() === name.toLocaleLowerCase());
     if (!isAdmin() && !product) { toast('Sales Boy na iya sayar da kayan da ke ma’aji kawai.', 'error'); return; }
     if (!isAdmin() && product) price = number(product.price);
+    const costPrice = Number.isFinite(product?.costPrice) && product.costPrice >= 0 ? product.costPrice : 0;
     if (!name || qty < 1 || price < 0 || discount < 0 || discount > qty * price) { toast('Duba sunan kaya, adadi, farashi da rangwame.', 'error'); return; }
     if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) {
       const inCart = state.items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.qty, 0);
       if (qty + inCart > Number(product.stockQuantity)) { toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error'); return; }
     }
     const matchingLine = state.items.find((item) => (product ? item.productId === product.id : !item.productId && item.name.toLocaleLowerCase() === name.toLocaleLowerCase())
-      && item.price === price && (item.discountEach ?? item.discount) === discount);
+      && item.costPrice === costPrice && item.price === price && (item.discountEach ?? item.discount) === discount);
     if (matchingLine) {
       matchingLine.qty += qty;
       matchingLine.discount += discount;
     } else {
-      state.items.push({ id: newId('LINE'), ...(product ? { productId: product.id } : {}), name, qty, price, discount, discountEach: discount });
+      state.items.push({ id: newId('LINE'), ...(product ? { productId: product.id } : {}), name, qty, price, costPrice, discount, discountEach: discount });
     }
     renderCart(); persist(); triggerEntryShockwave();
     ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
@@ -438,11 +446,12 @@
     const balanceDue = payment === 'debt' ? sums.net - deposit : 0;
     const transactionItems = state.items.map((item) => {
       const product = item.productId ? state.inventory.find((entry) => entry.id === item.productId) : null;
-      return { ...item, costPrice: Number.isFinite(product?.costPrice) ? product.costPrice : null };
+      const costPrice = Number.isFinite(item.costPrice) && item.costPrice >= 0
+        ? item.costPrice
+        : Number.isFinite(product?.costPrice) && product.costPrice >= 0 ? product.costPrice : 0;
+      return { ...item, costPrice };
     });
-    const netProfit = transactionItems.every((item) => Number.isFinite(item.costPrice))
-      ? transactionItems.reduce((sum, item) => sum + item.qty * (item.price - item.costPrice) - item.discount, 0)
-      : null;
+    const netProfit = calculateNetProfit(transactionItems);
     const transaction = { id, createdAt, formattedDate, payment, paidAmount: payment === 'debt' ? deposit : sums.net, balanceDue, items: transactionItems, netProfit, ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
     const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, paidAmount: transaction.paidAmount, balanceDue, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
     state.history.push(historyEntry);
