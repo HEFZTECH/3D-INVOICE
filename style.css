@@ -234,6 +234,12 @@
 .pin-feedback{margin:0;padding:11px 12px;border:1px solid;border-radius:9px;font-size:12px;font-weight:700;line-height:1.5}
 .pin-feedback[data-kind=success]{border-color:rgba(93,226,180,.34);color:#9df0ce;background:rgba(45,154,119,.14)}
 .pin-feedback[data-kind=error]{border-color:rgba(241,139,139,.34);color:#ffb1b1;background:rgba(167,52,66,.14)}
+.role-dialog{overflow-y:auto}
+.role-dialog .admin-recovery-form,.role-dialog .admin-recovery-setup{width:100%;min-width:0;flex:1 1 100%}
+.admin-recovery-actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-recovery-setup{display:grid;padding:13px;gap:10px;border:1px solid rgba(93,226,180,.2);border-radius:11px;background:rgba(93,226,180,.035)}
+.admin-recovery-setup>p{margin:0;color:#a8bdc8;font-size:10px;line-height:1.5}
+.admin-recovery-code{display:block;padding:12px;border:1px solid rgba(103,212,239,.22);border-radius:8px;color:#a8ebd3;background:rgba(5,17,28,.75);font:700 13px/1.5 'Courier New',monospace;text-align:center;overflow-wrap:anywhere;user-select:all}
 .mobile-cart-bar{position:fixed;z-index:999;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:space-between;padding:11px max(14px,env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));gap:12px;border-top:1px solid rgba(103,212,239,.22);background:rgba(8,20,31,.97);box-shadow:0 -10px 32px rgba(0,0,0,.35);backdrop-filter:blur(14px)}
 .mobile-cart-bar>div{display:grid;min-width:0;gap:3px}
 .mobile-cart-bar strong{color:#dfeef2;font-size:11px}

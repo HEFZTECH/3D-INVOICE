@@ -5,6 +5,7 @@
   const INVOICE_COUNTER_KEY = 'arewa_pos_serial_counter';
   const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
   const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
+  const ADMIN_RECOVERY_KEY = 'hefz_admin_recovery_hash';
   const LICENSE_KEY = 'hefz_license_activated';
   const MAX_TRIAL_RECEIPTS = 10;
   const VALID_ACTIVATION_KEYS = new Set(['HEFZ-2026-PRO', 'HEFZ-KANO-001', 'HEFZ-VIP-8899', 'HEFZ-TRADE-5050']);
@@ -22,7 +23,7 @@
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), receiptDialog: byId('receiptDialog'), closeReceiptDialog: byId('closeReceiptDialog'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'), mobileCartBar: byId('mobileCartBar'), mobileCartCount: byId('mobileCartCount'), mobileCartTotal: byId('mobileCartTotal'), openCartReceipt: byId('openCartReceipt'),
-    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
+    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
     storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback')
@@ -145,8 +146,14 @@
     if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes); else bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
     return `${prefix}-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
   };
+  function generateAdminRecoveryCode() {
+    if (!window.crypto?.getRandomValues) throw new Error('Secure recovery-code generation is unavailable in this browser.');
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return `HEFZ-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  }
   async function createAdminPinRecord(pin) {
-    // Store a salted digest instead of the PIN itself; this remains a client-side safeguard.
+    // Store a salted digest instead of the credential itself; this remains a client-side safeguard.
     if (!window.crypto?.subtle) throw new Error('Secure PIN hashing is unavailable in this browser.');
     const saltBytes = new Uint8Array(16);
     window.crypto.getRandomValues(saltBytes);
@@ -158,6 +165,24 @@
   function isValidAdminPinRecord(record) {
     return record !== null && typeof record === 'object' && !Array.isArray(record)
       && record.version === 1 && /^[a-f0-9]{32}$/.test(record.salt) && /^[a-f0-9]{64}$/.test(record.hash);
+  }
+  async function verifyAdminRecoveryCode(code) {
+    const storedRecord = localStorage.getItem(ADMIN_RECOVERY_KEY);
+    if (!storedRecord) return false;
+    let record;
+    try { record = JSON.parse(storedRecord); }
+    catch (error) { console.error('Stored admin recovery record is invalid.', error); return false; }
+    if (!isValidAdminPinRecord(record)) return false;
+    if (!window.crypto?.subtle) throw new Error('Secure PIN hashing is unavailable in this browser.');
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${record.salt}:${code}`));
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return hash === record.hash;
+  }
+  function hasValidAdminRecoveryRecord() {
+    const storedRecord = localStorage.getItem(ADMIN_RECOVERY_KEY);
+    if (!storedRecord) return false;
+    try { return isValidAdminPinRecord(JSON.parse(storedRecord)); }
+    catch (error) { console.error('Stored admin recovery record is invalid.', error); return false; }
   }
   async function verifyAdminPin(pin) {
     let storedRecord = localStorage.getItem(ADMIN_PIN_KEY);
@@ -177,6 +202,41 @@
     let node = byId('appToast');
     if (!node) { node = document.createElement('div'); node.id = 'appToast'; node.className = 'app-toast'; node.setAttribute('role', 'status'); document.body.appendChild(node); }
     node.textContent = message; node.dataset.kind = kind; node.classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.remove('visible'), 3000);
+  }
+  let failedAdminPinAttempts = 0;
+  let pendingAdminRecoveryCode = null;
+  let pendingAdminRecoveryRecord = null;
+  function showAdminPinFeedback(message, kind = 'error') {
+    ui.adminLoginFeedback.textContent = message;
+    ui.adminLoginFeedback.dataset.kind = kind;
+    ui.adminLoginFeedback.hidden = false;
+  }
+  function showAdminRecoveryFeedback(message, kind = 'error') {
+    ui.adminRecoveryFeedback.textContent = message;
+    ui.adminRecoveryFeedback.dataset.kind = kind;
+    ui.adminRecoveryFeedback.hidden = false;
+  }
+  function resetAdminPinPrompt() {
+    failedAdminPinAttempts = 0;
+    pendingAdminRecoveryCode = null;
+    pendingAdminRecoveryRecord = null;
+    ui.adminLoginForm.reset();
+    ui.adminRecoveryForm.reset();
+    ui.adminLoginForm.hidden = false;
+    ui.adminLoginFeedback.hidden = true;
+    ui.forgotAdminPin.hidden = true;
+    ui.adminRecoveryForm.hidden = true;
+    ui.adminRecoveryFeedback.hidden = true;
+    ui.adminRecoverySetup.hidden = true;
+    ui.adminRecoveryCode.textContent = '';
+    ui.adminRecoverySetupFeedback.hidden = true;
+  }
+  function completeAdminLogin(message = 'An shiga a matsayin Admin.') {
+    resetAdminPinPrompt();
+    state.role = 'admin';
+    ui.roleModal.hidden = true;
+    renderAll();
+    toast(message);
   }
   function persist() {
     try {
@@ -769,6 +829,7 @@
     toast('Manhaja ta kunnu har abada! Na gode da kasuwanci da HEFZ|TECH.');
   });
   ui.roleSwitch.addEventListener('click', () => {
+    resetAdminPinPrompt();
     ui.defaultAdminPinHint.hidden = Boolean(localStorage.getItem(ADMIN_PIN_KEY));
     ui.roleModal.hidden = false;
     ui.adminPinInput.focus();
@@ -784,6 +845,7 @@
     if (event.target === ui.adminSettings) ui.adminSettings.close();
   });
   ui.roleModal.querySelector('[data-role="sales"]').addEventListener('click', () => {
+    resetAdminPinPrompt();
     state.role = 'sales';
     ui.roleModal.hidden = true;
     renderAll();
@@ -792,17 +854,96 @@
   ui.adminLoginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const pin = ui.adminPinInput.value.trim();
-    if (!/^\d{4}$/.test(pin)) { toast('PIN na Admin ya ƙunshi lambobi huɗu.', 'error'); return; }
+    if (!/^\d{4}$/.test(pin)) { showAdminPinFeedback('PIN na Admin ya ƙunshi lambobi huɗu.', 'error'); return; }
+    let pinVerified = false;
     try {
-      if (!await verifyAdminPin(pin)) { toast('PIN ɗin Admin bai dace ba.', 'error'); ui.adminPinInput.select(); return; }
-      state.role = 'admin';
+      if (!await verifyAdminPin(pin)) {
+        failedAdminPinAttempts = Math.min(3, failedAdminPinAttempts + 1);
+        const remainingAttempts = 3 - failedAdminPinAttempts;
+        ui.forgotAdminPin.hidden = failedAdminPinAttempts < 3;
+        showAdminPinFeedback(remainingAttempts
+          ? `❌ PIN ba daidai ba ne. Saura gwaji ${remainingAttempts}.`
+          : '❌ PIN ba daidai ba ne. Yi amfani da Na manta PIN? domin ci gaba.');
+        ui.adminPinInput.select();
+        return;
+      }
+      pinVerified = true;
+      failedAdminPinAttempts = 0;
+      ui.forgotAdminPin.hidden = true;
+      ui.adminLoginFeedback.hidden = true;
       ui.adminPinInput.value = '';
-      ui.roleModal.hidden = true;
-      renderAll();
-      toast('An shiga a matsayin Admin.');
+      if (!hasValidAdminRecoveryRecord()) {
+        pendingAdminRecoveryCode = generateAdminRecoveryCode();
+        pendingAdminRecoveryRecord = await createAdminPinRecord(pendingAdminRecoveryCode);
+        ui.adminLoginForm.hidden = true;
+        ui.adminRecoveryCode.textContent = pendingAdminRecoveryCode;
+        ui.adminRecoverySetupFeedback.hidden = true;
+        ui.adminRecoverySetup.hidden = false;
+        ui.saveAdminRecoveryCode.focus();
+        return;
+      }
+      completeAdminLogin();
     } catch (error) {
       console.error('Admin PIN verification failed.', error);
-      toast('Ba a iya tantance PIN ba. Duba ma’ajin browser sannan a sake gwadawa.', 'error');
+      showAdminPinFeedback(pinVerified
+        ? 'Ba a iya ƙirƙirar Recovery Code ba. Duba ma’ajin browser sannan a sake gwadawa.'
+        : 'Ba a iya tantance PIN ba. Duba ma’ajin browser sannan a sake gwadawa.', 'error');
+    }
+  });
+  ui.forgotAdminPin.addEventListener('click', () => {
+    if (failedAdminPinAttempts < 3) return;
+    ui.adminLoginForm.hidden = true;
+    ui.forgotAdminPin.hidden = true;
+    ui.adminRecoveryForm.hidden = false;
+    ui.adminRecoveryFeedback.hidden = true;
+    if (!hasValidAdminRecoveryRecord()) {
+      showAdminRecoveryFeedback('Ba a saita Recovery Code ba tukuna. Shiga da PIN ɗinka sau ɗaya domin ƙirƙirar lambar dawo da asusu.');
+    }
+    ui.adminRecoveryCodeInput.focus();
+  });
+  ui.cancelAdminRecovery.addEventListener('click', () => {
+    ui.adminRecoveryForm.reset();
+    ui.adminRecoveryForm.hidden = true;
+    ui.adminRecoveryFeedback.hidden = true;
+    ui.adminLoginFeedback.hidden = true;
+    ui.adminLoginForm.hidden = false;
+    ui.forgotAdminPin.hidden = failedAdminPinAttempts < 3;
+    ui.adminPinInput.focus();
+  });
+  ui.adminRecoveryForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const recoveryCode = ui.adminRecoveryCodeInput.value.trim().toUpperCase();
+    const newPin = ui.adminRecoveryNewPin.value.trim();
+    const confirmPin = ui.adminRecoveryConfirmPin.value.trim();
+    if (!/^\d{4}$/.test(newPin)) { showAdminRecoveryFeedback('⚠️ Sabon PIN dole ya zama lambobi 4 ne kawai.'); return; }
+    if (newPin !== confirmPin) { showAdminRecoveryFeedback('⚠️ Sabon PIN da tabbatarwa ba su yi daidai ba.'); return; }
+    try {
+      if (!await verifyAdminRecoveryCode(recoveryCode)) {
+        showAdminRecoveryFeedback('❌ Recovery Code ba daidai ba ne. Tuntuɓi HEFZ|TECH.');
+        return;
+      }
+      localStorage.setItem(ADMIN_PIN_KEY, await createAdminPinRecord(newPin));
+      completeAdminLogin('✅ An saita sabon PIN cikin nasara kuma an buɗe Admin!');
+    } catch (error) {
+      console.error('Admin PIN recovery failed.', error);
+      showAdminRecoveryFeedback('Ba a iya sabunta PIN ba. Duba ajiyar browser sannan a sake gwadawa.');
+    }
+  });
+  ui.saveAdminRecoveryCode.addEventListener('click', () => {
+    if (!pendingAdminRecoveryCode || !pendingAdminRecoveryRecord) {
+      ui.adminRecoverySetupFeedback.textContent = 'Ba a iya ƙirƙirar Recovery Code ba. Sake shiga da PIN ɗinka.';
+      ui.adminRecoverySetupFeedback.dataset.kind = 'error';
+      ui.adminRecoverySetupFeedback.hidden = false;
+      return;
+    }
+    try {
+      localStorage.setItem(ADMIN_RECOVERY_KEY, pendingAdminRecoveryRecord);
+      completeAdminLogin();
+    } catch (error) {
+      console.error('Admin recovery code could not be saved.', error);
+      ui.adminRecoverySetupFeedback.textContent = 'Ba a iya ajiye Recovery Code ba. Duba ajiyar browser sannan ka sake gwadawa.';
+      ui.adminRecoverySetupFeedback.dataset.kind = 'error';
+      ui.adminRecoverySetupFeedback.hidden = false;
     }
   });
   ui.storeSettingsForm.addEventListener('submit', (event) => {
@@ -907,8 +1048,17 @@
     switchTab(button.dataset.view);
     if (isMobileSidebar()) closeSidebarDrawer(false);
   }));
-  document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => { button.closest('[role="dialog"]').hidden = true; }));
-  [ui.historyModal, ui.roleModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog && (dialog === ui.historyModal || dialog === ui.roleModal)) dialog.hidden = true; }));
+  document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => {
+    const dialog = button.closest('[role="dialog"]');
+    dialog.hidden = true;
+    if (dialog === ui.roleModal) resetAdminPinPrompt();
+  }));
+  [ui.historyModal, ui.roleModal, ui.installModal].forEach((dialog) => dialog.addEventListener('click', (event) => {
+    if (event.target === dialog && (dialog === ui.historyModal || dialog === ui.roleModal)) {
+      dialog.hidden = true;
+      if (dialog === ui.roleModal) resetAdminPinPrompt();
+    }
+  }));
   let deferredInstallPrompt = null;
   const hideInstallModal = () => { ui.installModal.classList.add('hidden'); ui.installModal.setAttribute('aria-hidden', 'true'); };
   const showInstallModal = () => { ui.installModal.classList.remove('hidden'); ui.installModal.removeAttribute('aria-hidden'); };
