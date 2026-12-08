@@ -38,7 +38,34 @@
       <section id="adminTools" class="admin-tools card glass-panel" data-admin-only aria-label="Ajiye da dawo da bayanai"><div><span class="section-kicker">KULAWA DA BAYANAI</span><h2>Ajiyar Bayanai</h2><p>A fitar ko a dawo da bayanan ciniki, kaya da bashi.</p></div><div class="backup-actions"><button id="exportBackup" class="button button-primary" type="button">⇩ Ajiye Bayanai a Waje (Export Data Backup)</button><label class="field import-mode">Yadda za a dawo da bayanai<select id="importMode" class="input"><option value="merge" selected>Haɗa da bayanan yanzu</option><option value="replace">Maye gurbin bayanan yanzu</option></select></label><button id="chooseBackup" class="button button-outline" type="button">Dawo da Bayanai (Import Backup)</button><input id="backupFile" type="file" accept="application/json,.json" hidden></div></section>
       <dialog id="adminSettings" class="app-dialog admin-settings" data-admin-only aria-labelledby="adminSettingsTitle">
         <div class="settings-heading dialog-head"><div><span class="section-kicker">SAITUNAN ADMIN</span><h2 id="adminSettingsTitle">Bayanan Shago da Tsaro</h2><p>Gyara bayanan da ke bayyana a rasiti, ko sauya PIN ɗin Admin.</p></div><button id="closeAdminSettings" class="dialog-close" type="button" aria-label="Rufe saitunan Admin">×</button></div>
-        <div class="admin-settings-grid"><form id="storeSettingsForm" class="entry-form"><h3>Bayanan shago</h3><label class="field">Sunan shago<input id="settingStoreName" class="input" type="text" maxlength="100" required></label><label class="field">Wuri / Adireshi<input id="settingStoreAddress" class="input" type="text" maxlength="160" required></label><label class="field">Lambar waya<input id="settingStorePhone" class="input" type="tel" maxlength="12"></label><label class="field">Girman Takardar Rasiti (Receipt Paper Size)<select id="settingPaperWidth" class="input"><option value="58mm">58mm (Mini Bluetooth POS Printer — Default)</option><option value="80mm">80mm (Standard Desktop POS Printer)</option><option value="a4">A4 / Auto (Standard Office Printer)</option></select></label><button class="button button-primary" type="submit">Ajiye bayanan shago</button></form><form id="adminPinForm" class="entry-form" novalidate><h3>Sauya Lambar Sirri ta Admin (Change Admin PIN)</h3><label class="field">Tsohon PIN (Current PIN)<input id="currentAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><label class="field">Sabon PIN (New 4-Digit PIN)<input id="newAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><label class="field">Tabbatar da Sabon PIN (Confirm New PIN)<input id="confirmAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button class="button button-outline" type="submit">Sabunta PIN (Update PIN)</button><p id="pinFeedback" class="pin-feedback" role="status" aria-live="polite" hidden></p></form></div>
+        <div class="admin-settings-grid">
+          <section class="store-settings-section">
+            <form id="storeSettingsForm" class="entry-form">
+              <h3>Bayanan shago</h3>
+              <label class="field">Sunan shago<input id="settingStoreName" class="input" type="text" maxlength="100" required></label>
+              <label class="field">Wuri / Adireshi<input id="settingStoreAddress" class="input" type="text" maxlength="160" required></label>
+              <label class="field">Lambar waya<input id="settingStorePhone" class="input" type="tel" maxlength="12"></label>
+              <label class="field">Girman Takardar Rasiti (Receipt Paper Size)
+                <select id="settingPaperWidth" class="input">
+                  <option value="58mm">58mm (Mini Bluetooth POS Printer — Default)</option>
+                  <option value="80mm">80mm (Standard Desktop POS Printer)</option>
+                  <option value="a4">A4 / Auto (Standard Office Printer)</option>
+                </select>
+              </label>
+              <button class="button button-primary" type="submit">Ajiye bayanan shago</button>
+            </form>
+          </section>
+          <section class="admin-pin-section">
+            <form id="adminPinForm" class="entry-form" novalidate>
+              <h3>Sauya Lambar Sirri ta Admin (Change Admin PIN)</h3>
+              <label class="field">Tsohon PIN (Current PIN)<input id="currentAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label>
+              <label class="field">Sabon PIN (New 4-Digit PIN)<input id="newAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+              <label class="field">Tabbatar da Sabon PIN (Confirm New PIN)<input id="confirmAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+              <button class="button button-outline" type="submit">Sabunta PIN (Update PIN)</button>
+              <p id="pinFeedback" class="pin-feedback" role="status" aria-live="polite" hidden></p>
+            </form>
+          </section>
+        </div>
       </dialog>
       <nav class="tab-nav" role="tablist" aria-label="Sassan tsarin kasuwanci"><button class="tab-button active" id="tab-pos" role="tab" aria-selected="true" aria-controls="panel-pos" data-tab="pos"><span>⚡</span> Wurin Siyarwa</button><button class="tab-button" id="tab-inventory" data-admin-only role="tab" aria-selected="false" aria-controls="panel-inventory" data-tab="inventory"><span>📦</span> Ma'ajin Kaya <b id="inventoryCount">0</b></button><button class="tab-button" id="tab-credit" data-admin-only role="tab" aria-selected="false" aria-controls="panel-credit" data-tab="credit"><span>📓</span> Littafin Bashi <b id="creditCount">0</b></button></nav>
 

@@ -6,6 +6,10 @@
   const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
   const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
   const ADMIN_RECOVERY_KEY = 'hefz_admin_recovery_hash';
+  const ADMIN_SECURITY_QUESTION_HASH_KEY = '_ht_sq_hash';
+  const ADMIN_SECURITY_QUESTION_KEY = '_ht_sq_question';
+  const AUTO_BACKUP_SNAPSHOT_KEY = 'hefz_auto_backup_snapshot';
+  const BACKUP_EXPORT_TIMESTAMP_KEY = 'hefz_last_backup_export_at';
   const LICENSE_KEY = 'hefz_license_activated';
   const MAX_TRIAL_RECEIPTS = 10;
   const VALID_ACTIVATION_KEYS = new Set(['HEFZ-2026-PRO', 'HEFZ-KANO-001', 'HEFZ-VIP-8899', 'HEFZ-TRADE-5050']);
@@ -14,6 +18,15 @@
   const RECEIPT_PAPER_FONT_SIZES = { '58mm': '8.5pt', '80mm': '9pt', a4: '10pt' };
   const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const byId = (id) => document.getElementById(id);
+  byId('adminRecoveryCode').insertAdjacentHTML('afterend', '<button id="copyAdminRecoveryCode" class="button button-outline" type="button">📋 Kwafi Lambar Sirri (Copy Code)</button>');
+  byId('adminRecoverySetupFeedback').insertAdjacentHTML('beforebegin', '<label class="field" for="adminSecurityQuestion">Tambayar Tsaro (Security Question)<select id="adminSecurityQuestion" class="input"><option value="">Zaɓi tambaya (na zaɓi)</option><option value="Wane gari aka haife ka?">Wane gari aka haife ka?</option><option value="Menene sunan dabbar da ka fi so?">Menene sunan dabbar da ka fi so?</option><option value="Mene ne sunan makarantarku ta fari?">Mene ne sunan makarantarku ta fari?</option></select></label><label class="field" for="adminSecurityAnswer">Amsar Tambayar Tsaro<input id="adminSecurityAnswer" class="input" type="text" autocomplete="off"></label>');
+  byId('adminRecoveryCodeInput').closest('label').insertAdjacentHTML('afterend', '<p id="adminRecoverySecurityQuestion" class="pin-feedback" role="status"></p><label class="field" for="adminRecoverySecurityAnswer">Ko kuma amsa Tambayar Tsaro<input id="adminRecoverySecurityAnswer" class="input" type="text" autocomplete="off"></label>');
+  const backupReminder = document.createElement('dialog');
+  backupReminder.id = 'backupReminder';
+  backupReminder.className = 'app-dialog';
+  backupReminder.setAttribute('aria-labelledby', 'backupReminderTitle');
+  backupReminder.innerHTML = '<span class="section-kicker">AJIYAR BAYANAI</span><h2 id="backupReminderTitle">⚠️ GARGAƊI</h2><p>⚠️ GARGAƊI: Ba ka yi ajiyar bayanan kasuwancinka na yau ba tukunna. Danna madannin da ke ƙasa don kare bayananka daga bacewa.</p><button id="backupReminderExport" class="button button-primary" type="button">⇩ Ajiye Bayanai a Waje Yanzu</button>';
+  document.body.appendChild(backupReminder);
   const ui = {
     appShell: byId('appShell'), sidebarToggle: byId('sidebarToggle'), sidebarBackdrop: byId('sidebarBackdrop'), pageTitle: byId('pageTitle'), pageSubtitle: byId('pageSubtitle'),
     canvas: byId('artCanvas'), itemForm: byId('itemForm'), search: byId('productSearch'), qty: byId('itemQty'), price: byId('itemPrice'), discount: byId('itemDiscount'), productOptions: byId('productOptions'),
@@ -23,7 +36,7 @@
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), receiptDialog: byId('receiptDialog'), closeReceiptDialog: byId('closeReceiptDialog'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'), mobileCartBar: byId('mobileCartBar'), mobileCartCount: byId('mobileCartCount'), mobileCartTotal: byId('mobileCartTotal'), openCartReceipt: byId('openCartReceipt'),
-    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
+    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoverySecurityQuestion: byId('adminRecoverySecurityQuestion'), adminRecoverySecurityAnswer: byId('adminRecoverySecurityAnswer'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), copyAdminRecoveryCode: byId('copyAdminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminSecurityQuestion: byId('adminSecurityQuestion'), adminSecurityAnswer: byId('adminSecurityAnswer'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), backupReminder: byId('backupReminder'), backupReminderExport: byId('backupReminderExport'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
     storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback')
@@ -31,6 +44,7 @@
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
+  ui.saveAdminRecoveryCode.disabled = true;
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
     inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1, lastReceiptNumber: 0, invoiceCounterReady: false, viewingArchive: false, role: 'sales', settings: { storeName: 'HEFZ|TECH TRADE HOUSE', address: 'KANO, NIGERIA', phone: '', paperWidth: '58mm' }, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
@@ -166,17 +180,22 @@
     return record !== null && typeof record === 'object' && !Array.isArray(record)
       && record.version === 1 && /^[a-f0-9]{32}$/.test(record.salt) && /^[a-f0-9]{64}$/.test(record.hash);
   }
-  async function verifyAdminRecoveryCode(code) {
-    const storedRecord = localStorage.getItem(ADMIN_RECOVERY_KEY);
+  async function verifyAdminSecretRecord(storedRecord, secret) {
     if (!storedRecord) return false;
     let record;
     try { record = JSON.parse(storedRecord); }
     catch (error) { console.error('Stored admin recovery record is invalid.', error); return false; }
     if (!isValidAdminPinRecord(record)) return false;
     if (!window.crypto?.subtle) throw new Error('Secure PIN hashing is unavailable in this browser.');
-    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${record.salt}:${code}`));
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${record.salt}:${secret}`));
     const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
     return hash === record.hash;
+  }
+  async function verifyAdminRecoveryCode(code) {
+    return verifyAdminSecretRecord(localStorage.getItem(ADMIN_RECOVERY_KEY), code);
+  }
+  async function verifyAdminSecurityAnswer(answer) {
+    return verifyAdminSecretRecord(localStorage.getItem(ADMIN_SECURITY_QUESTION_HASH_KEY), answer.trim().toLowerCase());
   }
   function hasValidAdminRecoveryRecord() {
     const storedRecord = localStorage.getItem(ADMIN_RECOVERY_KEY);
@@ -206,6 +225,7 @@
   let failedAdminPinAttempts = 0;
   let pendingAdminRecoveryCode = null;
   let pendingAdminRecoveryRecord = null;
+  let recoveryCodeCopied = false;
   function showAdminPinFeedback(message, kind = 'error') {
     ui.adminLoginFeedback.textContent = message;
     ui.adminLoginFeedback.dataset.kind = kind;
@@ -220,8 +240,11 @@
     failedAdminPinAttempts = 0;
     pendingAdminRecoveryCode = null;
     pendingAdminRecoveryRecord = null;
+    recoveryCodeCopied = false;
     ui.adminLoginForm.reset();
     ui.adminRecoveryForm.reset();
+    ui.adminSecurityQuestion.value = '';
+    ui.adminSecurityAnswer.value = '';
     ui.adminLoginForm.hidden = false;
     ui.adminLoginFeedback.hidden = true;
     ui.forgotAdminPin.hidden = true;
@@ -229,6 +252,7 @@
     ui.adminRecoveryFeedback.hidden = true;
     ui.adminRecoverySetup.hidden = true;
     ui.adminRecoveryCode.textContent = '';
+    ui.saveAdminRecoveryCode.disabled = true;
     ui.adminRecoverySetupFeedback.hidden = true;
   }
   function completeAdminLogin(message = 'An shiga a matsayin Admin.') {
@@ -245,6 +269,37 @@
       return true;
     }
     catch (error) { console.warn('Local persistence failed.', error); toast('Ba a iya ajiye bayanai a wannan browser ba.', 'error'); return false; }
+  }
+  function saveAutoBackupSnapshot() {
+    try {
+      localStorage.setItem(AUTO_BACKUP_SNAPSHOT_KEY, JSON.stringify({
+        savedAt: new Date().toISOString(),
+        storage: {
+          [STORAGE_KEY]: localStorage.getItem(STORAGE_KEY),
+          [HISTORY_KEY]: localStorage.getItem(HISTORY_KEY)
+        }
+      }));
+      return true;
+    } catch (error) {
+      console.error('Automatic transaction snapshot could not be saved.', error);
+      toast('An ajiye ciniki, amma ba a iya ƙirƙirar ajiyar atomatik ba.', 'error');
+      return false;
+    }
+  }
+  function maybeShowBackupReminder(returningToSummary = false) {
+    if (ui.backupReminder.open) return;
+    const receiptsToday = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey()).length;
+    if (!returningToSummary && (receiptsToday === 0 || receiptsToday % 5 !== 0)) return;
+    try {
+      const lastExportAt = Number(localStorage.getItem(BACKUP_EXPORT_TIMESTAMP_KEY));
+      if (Number.isFinite(lastExportAt) && lastExportAt > 0 && Date.now() - lastExportAt < 4 * 60 * 60 * 1000) return;
+    } catch (error) {
+      console.error('The last backup export time could not be checked.', error);
+      toast('Ba a iya tantance lokacin ajiyar bayanai ta baya ba.', 'error');
+      return;
+    }
+    ui.backupReminder.showModal();
+    ui.backupReminderExport.focus();
   }
   function load() {
     try {
@@ -405,6 +460,7 @@
     byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
   }
   function switchTab(activeTabId, save = true) {
+    const previousTab = state.activeTab;
     const requestedId = String(activeTabId || '');
     const targetId = requestedId.startsWith('panel-') ? requestedId : `panel-${requestedId.replace(/^tab-/, '')}`;
     const tabName = targetId.slice('panel-'.length);
@@ -436,7 +492,10 @@
       button.classList.toggle('is-inactive', !active);
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
-    if (save) persist();
+    if (save) {
+      persist();
+      if (safeTabName === 'pos' && previousTab !== 'pos') maybeShowBackupReminder(true);
+    }
   }
   window.switchTab = switchTab;
   const setTab = switchTab;
@@ -545,6 +604,8 @@
     openReceiptDialog(true);
     renderLicenseState();
     if (state.invoiceCounterReady) toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
+    saveAutoBackupSnapshot();
+    maybeShowBackupReminder();
   }
   function addProduct(event) {
     event.preventDefault(); if (!requireAdmin()) return;
@@ -562,17 +623,17 @@
     ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
   }
   function exportDataBackup() {
-    if (!requireAdmin()) return;
+    if (!requireAdmin()) return false;
     let adminPinRecord;
     try { adminPinRecord = JSON.parse(localStorage.getItem(ADMIN_PIN_KEY) || 'null'); }
     catch (error) {
       console.error('Stored admin PIN record could not be exported.', error);
       toast('Ba a iya karanta PIN ɗin Admin domin fitar da ajiyar bayanai ba.', 'error');
-      return;
+      return false;
     }
     if (adminPinRecord !== null && !isValidAdminPinRecord(adminPinRecord)) {
       toast('Bayanan PIN na Admin sun lalace; ba a iya fitar da ajiyar ba.', 'error');
-      return;
+      return false;
     }
     const backup = {
       application: 'HEFZ|TECH Retail',
@@ -598,7 +659,14 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    toast('An sauke ajiyar bayanai cikin nasara.');
+    try {
+      localStorage.setItem(BACKUP_EXPORT_TIMESTAMP_KEY, String(Date.now()));
+      toast('An sauke ajiyar bayanai cikin nasara.');
+    } catch (error) {
+      console.error('Backup export time could not be saved.', error);
+      toast('An sauke ajiyar bayanai, amma ba a iya adana lokacin fitarwar ba.', 'error');
+    }
+    return true;
   }
   function validateBackup(backup) {
     const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -798,6 +866,11 @@
   ui.paymentRadios.forEach((radio) => radio.addEventListener('change', syncPaymentFields));
   [ui.debtorName, ui.debtorPhone, ui.cashDeposit].forEach((input) => input.addEventListener('input', renderReceipt));
   ui.exportBackup.addEventListener('click', exportDataBackup);
+  ui.backupReminder.addEventListener('cancel', (event) => event.preventDefault());
+  ui.backupReminderExport.addEventListener('click', () => {
+    const exported = exportDataBackup();
+    if (exported || !isAdmin()) ui.backupReminder.close();
+  });
   ui.chooseBackup.addEventListener('click', () => { if (requireAdmin()) ui.backupFile.click(); });
   ui.backupFile.addEventListener('change', (event) => {
     const file = event.target.files[0];
@@ -877,9 +950,11 @@
         pendingAdminRecoveryRecord = await createAdminPinRecord(pendingAdminRecoveryCode);
         ui.adminLoginForm.hidden = true;
         ui.adminRecoveryCode.textContent = pendingAdminRecoveryCode;
+        recoveryCodeCopied = false;
+        ui.saveAdminRecoveryCode.disabled = true;
         ui.adminRecoverySetupFeedback.hidden = true;
         ui.adminRecoverySetup.hidden = false;
-        ui.saveAdminRecoveryCode.focus();
+        ui.copyAdminRecoveryCode.focus();
         return;
       }
       completeAdminLogin();
@@ -896,6 +971,8 @@
     ui.forgotAdminPin.hidden = true;
     ui.adminRecoveryForm.hidden = false;
     ui.adminRecoveryFeedback.hidden = true;
+    const securityQuestion = localStorage.getItem(ADMIN_SECURITY_QUESTION_KEY);
+    ui.adminRecoverySecurityQuestion.textContent = securityQuestion || 'Ba a saita Tambayar Tsaro ba a wannan na’ura.';
     if (!hasValidAdminRecoveryRecord()) {
       showAdminRecoveryFeedback('Ba a saita Recovery Code ba tukuna. Shiga da PIN ɗinka sau ɗaya domin ƙirƙirar lambar dawo da asusu.');
     }
@@ -913,13 +990,19 @@
   ui.adminRecoveryForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const recoveryCode = ui.adminRecoveryCodeInput.value.trim().toUpperCase();
+    const securityAnswer = ui.adminRecoverySecurityAnswer.value.trim();
     const newPin = ui.adminRecoveryNewPin.value.trim();
     const confirmPin = ui.adminRecoveryConfirmPin.value.trim();
     if (!/^\d{4}$/.test(newPin)) { showAdminRecoveryFeedback('⚠️ Sabon PIN dole ya zama lambobi 4 ne kawai.'); return; }
     if (newPin !== confirmPin) { showAdminRecoveryFeedback('⚠️ Sabon PIN da tabbatarwa ba su yi daidai ba.'); return; }
     try {
-      if (!await verifyAdminRecoveryCode(recoveryCode)) {
-        showAdminRecoveryFeedback('❌ Recovery Code ba daidai ba ne. Tuntuɓi HEFZ|TECH.');
+      const credentialVerified = securityAnswer
+        ? await verifyAdminSecurityAnswer(securityAnswer)
+        : await verifyAdminRecoveryCode(recoveryCode);
+      if (!credentialVerified) {
+        showAdminRecoveryFeedback(securityAnswer
+          ? '❌ Amsar Tambayar Tsaro ba daidai ba ce.'
+          : '❌ Recovery Code ba daidai ba ne. Tuntuɓi HEFZ|TECH.');
         return;
       }
       localStorage.setItem(ADMIN_PIN_KEY, await createAdminPinRecord(newPin));
@@ -929,14 +1012,50 @@
       showAdminRecoveryFeedback('Ba a iya sabunta PIN ba. Duba ajiyar browser sannan a sake gwadawa.');
     }
   });
-  ui.saveAdminRecoveryCode.addEventListener('click', () => {
+  ui.copyAdminRecoveryCode.addEventListener('click', async () => {
+    if (!pendingAdminRecoveryCode) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable in this browser.');
+      await navigator.clipboard.writeText(pendingAdminRecoveryCode);
+      recoveryCodeCopied = true;
+      ui.saveAdminRecoveryCode.disabled = false;
+      ui.adminRecoverySetupFeedback.textContent = 'An kwafi Recovery Code. Yanzu za ka iya ci gaba.';
+      ui.adminRecoverySetupFeedback.dataset.kind = 'success';
+      ui.adminRecoverySetupFeedback.hidden = false;
+    } catch (error) {
+      console.error('Admin recovery code could not be copied.', error);
+      ui.adminRecoverySetupFeedback.textContent = 'Ba a iya kwafi lambar ba. Kunna izinin Clipboard sannan a sake gwadawa.';
+      ui.adminRecoverySetupFeedback.dataset.kind = 'error';
+      ui.adminRecoverySetupFeedback.hidden = false;
+    }
+  });
+  ui.saveAdminRecoveryCode.addEventListener('click', async () => {
     if (!pendingAdminRecoveryCode || !pendingAdminRecoveryRecord) {
       ui.adminRecoverySetupFeedback.textContent = 'Ba a iya ƙirƙirar Recovery Code ba. Sake shiga da PIN ɗinka.';
       ui.adminRecoverySetupFeedback.dataset.kind = 'error';
       ui.adminRecoverySetupFeedback.hidden = false;
       return;
     }
+    if (!recoveryCodeCopied) {
+      ui.adminRecoverySetupFeedback.textContent = 'Da farko ka kwafi Recovery Code ɗin zuwa Clipboard.';
+      ui.adminRecoverySetupFeedback.dataset.kind = 'error';
+      ui.adminRecoverySetupFeedback.hidden = false;
+      return;
+    }
+    const question = ui.adminSecurityQuestion.value;
+    const answer = ui.adminSecurityAnswer.value.trim();
+    if (Boolean(question) !== Boolean(answer)) {
+      ui.adminRecoverySetupFeedback.textContent = 'Zaɓi tambayar tsaro tare da amsarta, ko ka bar su duka babu komai.';
+      ui.adminRecoverySetupFeedback.dataset.kind = 'error';
+      ui.adminRecoverySetupFeedback.hidden = false;
+      return;
+    }
     try {
+      if (question && answer) {
+        const answerRecord = await createAdminPinRecord(answer.toLowerCase());
+        localStorage.setItem(ADMIN_SECURITY_QUESTION_HASH_KEY, answerRecord);
+        localStorage.setItem(ADMIN_SECURITY_QUESTION_KEY, question);
+      }
       localStorage.setItem(ADMIN_RECOVERY_KEY, pendingAdminRecoveryRecord);
       completeAdminLogin();
     } catch (error) {
