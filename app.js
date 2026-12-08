@@ -2,6 +2,8 @@
   'use strict';
   const STORAGE_KEY = 'arewa-retail-pos-v1';
   const HISTORY_KEY = 'past_receipts_data';
+  const APP_CONFIG_KEY = '_ht_app_config';
+  const DEFAULT_APP_CONFIG = { appMode: 'pharmacy', enableDebt: false, enableExpiry: true, enableLowStock: true, enableVat: false, vatPercentage: 0 };
   const INVOICE_COUNTER_KEY = 'arewa_pos_serial_counter';
   const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
   const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
@@ -18,6 +20,42 @@
   const RECEIPT_PAPER_FONT_SIZES = { '58mm': '8.5pt', '80mm': '9pt', a4: '10pt' };
   const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const byId = (id) => document.getElementById(id);
+  function normalizeAppConfig(value) {
+    const saved = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const vatPercentage = Number(saved.vatPercentage);
+    const config = {
+      appMode: saved.appMode === 'retail' || saved.appMode === 'pharmacy' ? saved.appMode : DEFAULT_APP_CONFIG.appMode,
+      enableDebt: typeof saved.enableDebt === 'boolean' ? saved.enableDebt : DEFAULT_APP_CONFIG.enableDebt,
+      enableExpiry: typeof saved.enableExpiry === 'boolean' ? saved.enableExpiry : DEFAULT_APP_CONFIG.enableExpiry,
+      enableLowStock: typeof saved.enableLowStock === 'boolean' ? saved.enableLowStock : DEFAULT_APP_CONFIG.enableLowStock,
+      enableVat: typeof saved.enableVat === 'boolean' ? saved.enableVat : DEFAULT_APP_CONFIG.enableVat,
+      vatPercentage: Number.isFinite(vatPercentage) && vatPercentage >= 0 && vatPercentage <= 100
+        ? vatPercentage
+        : DEFAULT_APP_CONFIG.vatPercentage
+    };
+    if (config.appMode === 'pharmacy') config.enableDebt = false;
+    return config;
+  }
+  function loadAppConfig() {
+    let rawConfig;
+    try { rawConfig = localStorage.getItem(APP_CONFIG_KEY); }
+    catch (error) {
+      console.error('Application mode configuration could not be read.', error);
+      return { ...DEFAULT_APP_CONFIG };
+    }
+    let savedConfig = null;
+    if (rawConfig) {
+      try { savedConfig = JSON.parse(rawConfig); }
+      catch (error) { console.error('Stored application mode configuration is invalid.', error); }
+    }
+    const config = normalizeAppConfig(savedConfig);
+    if (rawConfig !== JSON.stringify(config)) {
+      try { localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(config)); }
+      catch (error) { console.error('Default application mode configuration could not be saved.', error); }
+    }
+    return config;
+  }
+  let appConfig = loadAppConfig();
   byId('adminRecoveryCode').insertAdjacentHTML('afterend', '<button id="copyAdminRecoveryCode" class="button button-outline" type="button">📋 Kwafi Lambar Sirri (Copy Code)</button>');
   byId('adminRecoverySetupFeedback').insertAdjacentHTML('beforebegin', '<label class="field" for="adminSecurityQuestion">Tambayar Tsaro (Security Question)<select id="adminSecurityQuestion" class="input"><option value="">Zaɓi tambaya (na zaɓi)</option><option value="Wane gari aka haife ka?">Wane gari aka haife ka?</option><option value="Menene sunan dabbar da ka fi so?">Menene sunan dabbar da ka fi so?</option><option value="Mene ne sunan makarantarku ta fari?">Mene ne sunan makarantarku ta fari?</option></select></label><label class="field" for="adminSecurityAnswer">Amsar Tambayar Tsaro<input id="adminSecurityAnswer" class="input" type="text" autocomplete="off"></label>');
   byId('adminRecoveryCodeInput').closest('label').insertAdjacentHTML('afterend', '<p id="adminRecoverySecurityQuestion" class="pin-feedback" role="status"></p><label class="field" for="adminRecoverySecurityAnswer">Ko kuma amsa Tambayar Tsaro<input id="adminRecoverySecurityAnswer" class="input" type="text" autocomplete="off"></label>');
@@ -38,9 +76,11 @@
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), receiptDialog: byId('receiptDialog'), closeReceiptDialog: byId('closeReceiptDialog'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'), mobileCartBar: byId('mobileCartBar'), mobileCartCount: byId('mobileCartCount'), mobileCartTotal: byId('mobileCartTotal'), openCartReceipt: byId('openCartReceipt'),
     roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoverySecurityQuestion: byId('adminRecoverySecurityQuestion'), adminRecoverySecurityAnswer: byId('adminRecoverySecurityAnswer'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), copyAdminRecoveryCode: byId('copyAdminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminSecurityQuestion: byId('adminSecurityQuestion'), adminSecurityAnswer: byId('adminSecurityAnswer'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), backupReminder: byId('backupReminder'), backupReminderExport: byId('backupReminderExport'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
+    appModeConfigForm: byId('appModeConfigForm'), appMode: byId('appMode'), enableDebt: byId('enableDebt'), enableDebtLabel: byId('enableDebtLabel'), enableExpiry: byId('enableExpiry'), enableLowStock: byId('enableLowStock'), enableVat: byId('enableVat'), vatPercentage: byId('vatPercentage'), vatPercentageField: byId('vatPercentageField'), appModeConfigFeedback: byId('appModeConfigFeedback'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
     storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback')
   };
+  document.body.appendChild(ui.roleModal);
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
@@ -53,6 +93,64 @@
   const particleModel = { aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 } };
   const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
   const isAdmin = () => state.role === 'admin';
+  function syncAppModeControls() {
+    const pharmacyMode = ui.appMode.value === 'pharmacy';
+    if (pharmacyMode) ui.enableDebt.checked = false;
+    ui.enableDebt.disabled = pharmacyMode;
+    ui.enableDebtLabel.classList.toggle('app-config-locked', pharmacyMode);
+    ui.vatPercentage.disabled = !ui.enableVat.checked;
+    ui.vatPercentageField.classList.toggle('app-config-hidden', !ui.enableVat.checked);
+  }
+  function renderAppModeConfig() {
+    ui.appMode.value = appConfig.appMode;
+    ui.enableDebt.checked = appConfig.enableDebt;
+    ui.enableExpiry.checked = appConfig.enableExpiry;
+    ui.enableLowStock.checked = appConfig.enableLowStock;
+    ui.enableVat.checked = appConfig.enableVat;
+    ui.vatPercentage.value = String(appConfig.vatPercentage);
+    syncAppModeControls();
+  }
+  function applyAppConfig() {
+    const debtEnabled = appConfig.enableDebt && appConfig.appMode !== 'pharmacy';
+    document.body.classList.toggle('app-config-debt-off', !debtEnabled);
+    document.body.classList.toggle('app-config-expiry-off', !appConfig.enableExpiry);
+    document.body.classList.toggle('app-config-low-stock-off', !appConfig.enableLowStock);
+    document.querySelectorAll('[data-app-config]').forEach((element) => {
+      const enabled = appConfig[element.dataset.appConfig] === true;
+      element.classList.toggle('app-config-hidden', !enabled);
+      element.querySelectorAll('input, select, textarea, button').forEach((control) => { control.disabled = !enabled; });
+    });
+    document.querySelectorAll('[data-app-debt]').forEach((element) => element.classList.toggle('app-config-hidden', !debtEnabled));
+    const debtRadio = Array.from(ui.paymentRadios).find((radio) => radio.value === 'debt');
+    let paymentChanged = false;
+    if (debtRadio) {
+      debtRadio.disabled = !debtEnabled;
+      if (!debtEnabled && debtRadio.checked) {
+        const cashRadio = Array.from(ui.paymentRadios).find((radio) => radio.value === 'cash');
+        if (cashRadio) {
+          cashRadio.checked = true;
+          paymentChanged = true;
+        }
+      }
+    }
+    if (paymentChanged) syncPaymentFields();
+    if (!debtEnabled && state.activeTab === 'credit') switchTab('pos', false);
+  }
+  function showAppModeConfigFeedback(message, kind) {
+    ui.appModeConfigFeedback.textContent = message;
+    ui.appModeConfigFeedback.dataset.kind = kind;
+    ui.appModeConfigFeedback.hidden = false;
+  }
+  function saveAppModeConfig(config) {
+    try { localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(config)); }
+    catch (error) {
+      console.error('Application mode configuration could not be saved.', error);
+      showAppModeConfigFeedback('Ba a iya ajiye saitunan yanayin kasuwanci ba.', 'error');
+      return false;
+    }
+    appConfig = config;
+    return true;
+  }
   function isLicenseActivated() {
     try { return localStorage.getItem(LICENSE_KEY) === 'true'; }
     catch (error) { console.error('License activation status could not be read.', error); return false; }
@@ -99,12 +197,19 @@
     }
     return warnings;
   }
+  function visibleProductWarnings(product) {
+    return productWarnings(product).filter((warning) => {
+      if (warning.kind === 'expired' || warning.kind === 'expiring') return appConfig.enableExpiry;
+      if (warning.kind === 'stock-low' || warning.kind === 'out-of-stock') return appConfig.enableLowStock;
+      return true;
+    });
+  }
   function renderProductAlerts() {
-    const warnings = state.inventory.flatMap((product) => productWarnings(product).map((warning) => ({ name: product.name, ...warning })));
+    const warnings = state.inventory.flatMap((product) => visibleProductWarnings(product).map((warning) => ({ name: product.name, ...warning })));
     ui.productAlerts.innerHTML = warnings.map((warning) => `<span class="alert-badge ${warning.kind}"><strong>${escapeHtml(warning.name)}:</strong> ${warning.text}</span>`).join('');
     ui.productAlerts.hidden = warnings.length === 0;
-    ui.lowStockCount.textContent = String(state.inventory.filter((product) => productWarnings(product).some((warning) => ['stock-low', 'out-of-stock'].includes(warning.kind))).length);
-    ui.expiryCount.textContent = String(state.inventory.filter((product) => productWarnings(product).some((warning) => ['expiring', 'expired'].includes(warning.kind))).length);
+    ui.lowStockCount.textContent = String(appConfig.enableLowStock ? state.inventory.filter((product) => productWarnings(product).some((warning) => ['stock-low', 'out-of-stock'].includes(warning.kind))).length : 0);
+    ui.expiryCount.textContent = String(appConfig.enableExpiry ? state.inventory.filter((product) => productWarnings(product).some((warning) => ['expiring', 'expired'].includes(warning.kind))).length : 0);
   }
   const receiptTimestamp = (date = new Date()) => {
   const pad = (value) => String(value).padStart(2, '0');
@@ -223,6 +328,7 @@
     node.textContent = message; node.dataset.kind = kind; node.classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.remove('visible'), 3000);
   }
   let failedAdminPinAttempts = 0;
+  let isRecoveryView = false;
   let pendingAdminRecoveryCode = null;
   let pendingAdminRecoveryRecord = null;
   let recoveryCodeCopied = false;
@@ -238,6 +344,7 @@
   }
   function resetAdminPinPrompt() {
     failedAdminPinAttempts = 0;
+    isRecoveryView = false;
     pendingAdminRecoveryCode = null;
     pendingAdminRecoveryRecord = null;
     recoveryCodeCopied = false;
@@ -247,7 +354,7 @@
     ui.adminSecurityAnswer.value = '';
     ui.adminLoginForm.hidden = false;
     ui.adminLoginFeedback.hidden = true;
-    ui.forgotAdminPin.hidden = true;
+    ui.forgotAdminPin.hidden = false;
     ui.adminRecoveryForm.hidden = true;
     ui.adminRecoveryFeedback.hidden = true;
     ui.adminRecoverySetup.hidden = true;
@@ -407,14 +514,14 @@
   }
   function renderProducts() {
     ui.productOptions.innerHTML = state.inventory.map((product) => {
-      const label = [money.format(product.price), ...productWarnings(product).map((warning) => warning.text)].join(' · ');
+      const label = [money.format(product.price), ...visibleProductWarnings(product).map((warning) => warning.text)].join(' · ');
       return `<option value="${escapeHtml(product.name)}" label="${escapeHtml(label)}"></option>`;
     }).join('');
     ui.inventoryRows.innerHTML = state.inventory.map((product) => {
-      const warnings = productWarnings(product).map((warning) => `<span class="alert-badge ${warning.kind}">${warning.text}</span>`).join(' ');
+      const warnings = visibleProductWarnings(product).map((warning) => `<span class="alert-badge ${warning.kind}">${warning.text}</span>`).join(' ');
       const stock = product.stockQuantity === null || product.stockQuantity === undefined ? 'Ba a ƙayyade ba' : escapeHtml(product.stockQuantity);
       const cost = Number.isFinite(product.costPrice) ? money.format(product.costPrice) : '—';
-      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td><td data-admin-only>${cost}</td><td>${stock}</td><td>${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">Gyara adadi</button> <button class="button button-small adjust-cost" data-admin-only type="button" data-id="${escapeHtml(product.id)}">Gyara farashin sari</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`;
+      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td><td data-admin-only>${cost}</td><td>${stock}</td><td data-app-config="enableExpiry">${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">Gyara adadi</button> <button class="button button-small adjust-cost" data-admin-only type="button" data-id="${escapeHtml(product.id)}">Gyara farashin sari</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`;
     }).join('');
     ui.emptyInventory.hidden = state.inventory.length > 0; ui.inventoryCount.textContent = state.inventory.length; ui.inventoryTotal.textContent = state.inventory.length;
     renderProductAlerts();
@@ -472,6 +579,10 @@
     const targetPanel = byId(safeTargetId);
     if (!targetPanel || !targetPanel.classList.contains('tab-panel')) return;
     const safeTabName = safeTargetId.slice('panel-'.length);
+    if (safeTabName === 'credit' && (!appConfig.enableDebt || appConfig.appMode === 'pharmacy')) {
+      toast('An kashe Littafin Bashi a saitunan yanayin kasuwanci.', 'error');
+      return;
+    }
     state.activeTab = safeTabName;
     document.querySelectorAll('.tab-panel').forEach((panel) => {
       const active = panel === targetPanel;
@@ -902,6 +1013,7 @@
     toast('Manhaja ta kunnu har abada! Na gode da kasuwanci da HEFZ|TECH.');
   });
   ui.roleSwitch.addEventListener('click', () => {
+    hideInstallModal();
     resetAdminPinPrompt();
     ui.defaultAdminPinHint.hidden = Boolean(localStorage.getItem(ADMIN_PIN_KEY));
     ui.roleModal.hidden = false;
@@ -933,7 +1045,7 @@
       if (!await verifyAdminPin(pin)) {
         failedAdminPinAttempts = Math.min(3, failedAdminPinAttempts + 1);
         const remainingAttempts = 3 - failedAdminPinAttempts;
-        ui.forgotAdminPin.hidden = failedAdminPinAttempts < 3;
+        ui.forgotAdminPin.hidden = false;
         showAdminPinFeedback(remainingAttempts
           ? `❌ PIN ba daidai ba ne. Saura gwaji ${remainingAttempts}.`
           : '❌ PIN ba daidai ba ne. Yi amfani da Na manta PIN? domin ci gaba.');
@@ -966,7 +1078,7 @@
     }
   });
   ui.forgotAdminPin.addEventListener('click', () => {
-    if (failedAdminPinAttempts < 3) return;
+    isRecoveryView = true;
     ui.adminLoginForm.hidden = true;
     ui.forgotAdminPin.hidden = true;
     ui.adminRecoveryForm.hidden = false;
@@ -979,12 +1091,12 @@
     ui.adminRecoveryCodeInput.focus();
   });
   ui.cancelAdminRecovery.addEventListener('click', () => {
-    ui.adminRecoveryForm.reset();
-    ui.adminRecoveryForm.hidden = true;
-    ui.adminRecoveryFeedback.hidden = true;
-    ui.adminLoginFeedback.hidden = true;
-    ui.adminLoginForm.hidden = false;
-    ui.forgotAdminPin.hidden = failedAdminPinAttempts < 3;
+    if (!isRecoveryView) {
+      ui.roleModal.hidden = true;
+      resetAdminPinPrompt();
+      return;
+    }
+    resetAdminPinPrompt();
     ui.adminPinInput.focus();
   });
   ui.adminRecoveryForm.addEventListener('submit', async (event) => {
@@ -1064,6 +1176,35 @@
       ui.adminRecoverySetupFeedback.dataset.kind = 'error';
       ui.adminRecoverySetupFeedback.hidden = false;
     }
+  });
+  ui.appMode.addEventListener('change', syncAppModeControls);
+  ui.enableVat.addEventListener('change', syncAppModeControls);
+  ui.appModeConfigForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!requireAdmin()) return;
+    const rawVatPercentage = ui.vatPercentage.value.trim();
+    const vatPercentage = rawVatPercentage === '' ? appConfig.vatPercentage : Number(rawVatPercentage);
+    if (ui.enableVat.checked && (!Number.isFinite(vatPercentage) || vatPercentage < 0 || vatPercentage > 100)) {
+      showAppModeConfigFeedback('Adadin Haraji (VAT %) ya zama tsakanin 0 da 100.', 'error');
+      ui.vatPercentage.focus();
+      return;
+    }
+    const nextConfig = normalizeAppConfig({
+      appMode: ui.appMode.value,
+      enableDebt: ui.enableDebt.checked,
+      enableExpiry: ui.enableExpiry.checked,
+      enableLowStock: ui.enableLowStock.checked,
+      enableVat: ui.enableVat.checked,
+      vatPercentage
+    });
+    if (!saveAppModeConfig(nextConfig)) return;
+    renderAppModeConfig();
+    applyAppConfig();
+    renderProducts();
+    renderCredits();
+    renderStats();
+    showAppModeConfigFeedback('An ajiye saitunan yanayin kasuwanci cikin nasara.', 'success');
+    toast('An ajiye saitunan yanayin kasuwanci.');
   });
   ui.storeSettingsForm.addEventListener('submit', (event) => {
     event.preventDefault(); if (!requireAdmin()) return;
@@ -1244,6 +1385,8 @@
   });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service worker registration failed.', error));
   load();
+  renderAppModeConfig();
+  applyAppConfig();
   const latestTransaction = state.transactions[state.transactions.length - 1];
   if (latestTransaction) {
     const latestCredit = state.credits.find((credit) => credit.receiptId === `#${latestTransaction.id}`);
