@@ -327,3 +327,49 @@ body.sales-mode .topbar-actions{gap:8px}
   .app-shell .sidebar-nav-button>.sidebar-nav-icon{width:20px;flex:0 0 20px;font-size:17px}
   .app-shell .sidebar-nav-button>.sidebar-nav-label{display:block;flex:1 1 auto}
 }
+
+/* Executive branding, navigation, and settings presentation */
+.brand{min-width:0}
+.brand>span:last-child{min-width:0}
+.brand strong{max-width:190px;overflow:hidden;text-overflow:ellipsis;color:#ecf8f7;font-size:13px;font-weight:800;letter-spacing:.045em;line-height:1.25;text-transform:uppercase;white-space:nowrap}
+.brand small{color:#8fb0bd;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.stat-card{width:100%;border-color:rgba(151,188,211,.11);color:var(--text);cursor:pointer;text-align:left;transition:transform .18s,border-color .18s,background .18s,box-shadow .18s}
+.stat-card:hover{transform:translateY(-2px);border-color:rgba(93,226,180,.28);background:linear-gradient(130deg,rgba(93,226,180,.075),rgba(255,255,255,.025));box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.stat-card:focus-visible,.topbar-actions .button:focus-visible,.role-badge:focus-visible,.connection-badge:focus-visible{outline:2px solid rgba(93,226,180,.75);outline-offset:2px}
+.topbar-actions{gap:8px}
+.topbar-actions .button,.topbar-actions .connection-badge,.topbar-actions .role-badge{
+  min-height:36px;border:1px solid rgba(137,202,218,.18);border-radius:999px;
+  background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(88,181,190,.035));
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.12);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.topbar-actions .button:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(103,212,239,.48);box-shadow:0 10px 24px rgba(46,169,194,.12)}
+.topbar-actions .role-badge{display:inline-flex;align-items:center;color:#b7f1df}
+.topbar-actions .connection-badge{color:#c1d3dc}
+.topbar-actions .sidebar-toggle{width:36px;padding:0;font-size:14px}
+.admin-settings{width:min(860px,calc(100vw - 30px));max-height:min(88vh,820px);overflow-y:auto}
+.admin-settings-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px}
+.settings-card{height:100%;padding:14px;border:1px solid rgba(146,180,203,.13);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));box-shadow:inset 0 1px rgba(255,255,255,.035)}
+.settings-card form{height:100%;padding:0;border:0;background:transparent}
+.settings-card h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding-bottom:11px;border-bottom:1px solid rgba(146,180,203,.11);color:#edf7fa;font:800 12px Manrope,sans-serif}
+.settings-card h3>span{display:grid;width:24px;height:24px;place-items:center;border:1px solid rgba(93,226,180,.24);border-radius:8px;color:var(--mint);background:rgba(93,226,180,.08);font-size:10px}
+.admin-settings-grid .admin-pin-section{grid-column:1/-1}
+.admin-settings-grid .admin-pin-section form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.admin-settings-grid .admin-pin-section h3{grid-column:1/-1}
+.admin-settings-grid .admin-pin-section .button,.admin-settings-grid .admin-pin-section .pin-feedback{grid-column:1/-1}
+.admin-settings-grid .input{min-height:43px;border-radius:11px;background:linear-gradient(135deg,rgba(4,14,24,.78),rgba(17,35,50,.82))}
+.app-mode-config{margin-top:0}
+.profit-dialog{width:min(520px,calc(100vw - 30px))}
+.profit-breakdown{display:grid;margin-top:14px;gap:8px}
+.profit-breakdown>div{display:flex;align-items:center;justify-content:space-between;padding:14px;border:1px solid rgba(146,180,203,.12);border-radius:12px;background:rgba(255,255,255,.025)}
+.profit-breakdown span{color:#a8bbc7;font-size:11px}
+.profit-breakdown strong{color:#eef8fa;font:800 15px Manrope,sans-serif}
+.profit-breakdown .profit-net{border-color:rgba(93,226,180,.25);background:linear-gradient(110deg,rgba(93,226,180,.12),rgba(103,212,239,.055))}
+.profit-breakdown .profit-net strong{color:var(--mint);font-size:18px}
+@media(max-width:820px){
+  .topbar-actions{max-width:none}
+  .admin-settings-grid{grid-template-columns:1fr}
+  .admin-settings-grid .admin-pin-section{grid-column:auto}
+  .admin-settings-grid .admin-pin-section form{grid-template-columns:1fr}
+  .admin-settings-grid .admin-pin-section h3,.admin-settings-grid .admin-pin-section .button,.admin-settings-grid .admin-pin-section .pin-feedback{grid-column:auto}
+}

@@ -3,7 +3,7 @@
   const STORAGE_KEY = 'hefz-retail-pos-v1';
   const HISTORY_KEY = 'past_receipts_data';
   const APP_CONFIG_KEY = '_ht_app_config';
-  const DEFAULT_APP_CONFIG = { appMode: 'pharmacy', enableDebt: false, enableExpiry: true, enableLowStock: true, enableVat: false, vatPercentage: 0 };
+  const DEFAULT_APP_CONFIG = { appMode: 'retail', enableDebt: true, enableExpiry: true, enableLowStock: true, enableVat: false, vatPercentage: 0 };
   const INVOICE_COUNTER_KEY = 'HEFZTECH_pos_serial_counter';
   const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
   const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
@@ -43,6 +43,12 @@
       console.error('Application mode configuration could not be read.', error);
       return { ...DEFAULT_APP_CONFIG };
     }
+    if (!rawConfig) {
+      const defaultConfig = { ...DEFAULT_APP_CONFIG };
+      try { localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(defaultConfig)); }
+      catch (error) { console.error('Default Retail application mode could not be saved.', error); }
+      return defaultConfig;
+    }
     let savedConfig = null;
     if (rawConfig) {
       try { savedConfig = JSON.parse(rawConfig); }
@@ -71,14 +77,15 @@
     invoiceItems: byId('invoiceItems'), emptyCart: byId('emptyCart'), cartCount: byId('cartCount'), clearCart: byId('clearCart'), calcSubtotal: byId('calcSubtotal'), calcDiscount: byId('calcDiscount'), calcTotal: byId('calcTotal'),
     paymentRadios: document.querySelectorAll('input[name="paymentType"]'), debtorFields: byId('debtorFields'), debtorName: byId('debtorName'), debtorPhone: byId('debtorPhone'), cashDeposit: byId('cashDeposit'), checkout: byId('btnGenerate'), productForm: byId('inventoryForm') || byId('productForm'), checkoutForm: byId('checkoutForm'),
     newProductName: byId('newProductName'), newProductPrice: byId('newProductPrice'), newProductCost: byId('newProductCost'), newProductStock: byId('newProductStock'), newProductExpiry: byId('newProductExpiry'), newProductAlert: byId('newProductAlert'), productAlerts: byId('productAlerts'), inventoryRows: byId('inventoryRows'), emptyInventory: byId('emptyInventory'), inventoryCount: byId('inventoryCount'), inventoryTotal: byId('inventoryTotal'), lowStockCount: byId('lowStockCount'), expiryCount: byId('expiryCount'),
-    creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'),
+    creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'), statCashCard: byId('statCashCard'), statReceiptsCard: byId('statReceiptsCard'), statDebtCard: byId('statDebtCard'), statProfitCard: byId('statProfitCard'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), receiptDialog: byId('receiptDialog'), closeReceiptDialog: byId('closeReceiptDialog'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'), mobileCartBar: byId('mobileCartBar'), mobileCartCount: byId('mobileCartCount'), mobileCartTotal: byId('mobileCartTotal'), openCartReceipt: byId('openCartReceipt'),
     roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoverySecurityQuestion: byId('adminRecoverySecurityQuestion'), adminRecoverySecurityAnswer: byId('adminRecoverySecurityAnswer'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), copyAdminRecoveryCode: byId('copyAdminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminSecurityQuestion: byId('adminSecurityQuestion'), adminSecurityAnswer: byId('adminSecurityAnswer'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), backupReminder: byId('backupReminder'), backupReminderExport: byId('backupReminderExport'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
     appModeConfigForm: byId('appModeConfigForm'), appMode: byId('appMode'), enableDebt: byId('enableDebt'), enableDebtLabel: byId('enableDebtLabel'), enableExpiry: byId('enableExpiry'), enableLowStock: byId('enableLowStock'), enableVat: byId('enableVat'), vatPercentage: byId('vatPercentage'), vatPercentageField: byId('vatPercentageField'), appModeConfigFeedback: byId('appModeConfigFeedback'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
-    storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback')
+    storeName: byId('storeName'), storeLocation: byId('storeLocation'), brandMark: byId('brandMark'), receiptLogo: byId('receiptLogo'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback'),
+    profitDialog: byId('profitDialog'), closeProfitDialog: byId('closeProfitDialog'), profitDialogDate: byId('profitDialogDate'), profitSales: byId('profitSales'), profitCogs: byId('profitCogs'), profitDiscount: byId('profitDiscount'), profitNet: byId('profitNet')
   };
   document.body.appendChild(ui.roleModal);
   document.body.appendChild(ui.installModal);
@@ -447,10 +454,19 @@
   }
   const paymentType = () => document.querySelector('input[name="paymentType"]:checked')?.value || 'cash';
   function renderStoreProfile() {
-    ui.storeName.textContent = state.settings.storeName;
+    const storeName = state.settings.storeName.trim();
+    ui.storeName.textContent = storeName || 'HEFZ|TECH TRADE HOUSE';
     ui.storeLocation.textContent = state.settings.address;
     ui.receiptStoreName.textContent = state.settings.storeName;
     ui.receiptStoreAddress.textContent = state.settings.address;
+    const words = storeName ? storeName.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean) : [];
+    const initials = words.length >= 2
+      ? `${words[0][0]}${words[1][0]}`
+      : words.length === 1
+        ? words[0].slice(0, 2)
+        : 'HT';
+    ui.brandMark.textContent = initials || 'HT';
+    ui.receiptLogo.textContent = initials || 'HT';
     ui.receiptStorePhone.textContent = state.settings.phone ? `TEL: ${state.settings.phone}` : '';
     ui.receiptStorePhone.hidden = !state.settings.phone;
     ui.settingStoreName.value = state.settings.storeName;
@@ -534,7 +550,7 @@
     document.body.classList.toggle('sales-mode', !admin);
     ui.pageTitle.textContent = admin ? 'Shagonka, cikin tsari.' : '⚡ Wurin Siyarwa';
     ui.pageSubtitle.textContent = admin
-      ? 'Dukkan ciniki, kaya da bashi a wuri guda.'
+      ? 'Manhajar Sari da Sayarwa (Wholesale & Retail)'
       : `Ciniki yau: ${state.stats.receipts} · POS Counter`;
     document.querySelectorAll('[data-admin-only]').forEach((element) => { element.hidden = !admin; });
     ui.price.readOnly = !admin;
@@ -557,6 +573,24 @@
       const discount = Number.isFinite(item.discount) ? item.discount : 0;
       return profit + (item.price - costPrice) * item.qty - discount;
     }, 0);
+  }
+  function openProfitBreakdown() {
+    if (!requireAdmin()) return;
+    const todayTransactions = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey());
+    const totalsToday = todayTransactions.reduce((summary, transaction) => {
+      const items = Array.isArray(transaction.items) ? transaction.items : [];
+      summary.gross += Number.isFinite(transaction.gross) ? transaction.gross : items.reduce((sum, item) => sum + number(item.qty) * number(item.price), 0);
+      summary.discount += Number.isFinite(transaction.discount) ? transaction.discount : items.reduce((sum, item) => sum + number(item.discount), 0);
+      summary.cogs += items.reduce((sum, item) => sum + number(item.qty) * (Number.isFinite(item.costPrice) ? number(item.costPrice) : 0), 0);
+      summary.netProfit += calculateNetProfit(items);
+      return summary;
+    }, { gross: 0, discount: 0, cogs: 0, netProfit: 0 });
+    ui.profitDialogDate.textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()).toUpperCase();
+    ui.profitSales.textContent = money.format(totalsToday.gross);
+    ui.profitCogs.textContent = money.format(totalsToday.cogs);
+    ui.profitDiscount.textContent = money.format(totalsToday.discount);
+    ui.profitNet.textContent = money.format(totalsToday.netProfit);
+    if (!ui.profitDialog.open) ui.profitDialog.showModal();
   }
   function renderStats() {
     ui.statSales.textContent = money.format(state.stats.cashRevenue); ui.statDocs.textContent = String(state.stats.receipts);
@@ -1256,6 +1290,19 @@
   [ui.invoiceItems, ui.inventoryRows, ui.creditRows].forEach((table) => table.addEventListener('click', onTableAction));
   ui.clearCart.addEventListener('click', () => { state.items = []; state.viewingArchive = false; renderCart(); persist(); });
   ui.historyButton.addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
+  ui.statReceiptsCard?.addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
+  ui.statCashCard?.addEventListener('click', () => {
+    if (!requireAdmin()) return;
+    switchTab('pos');
+    ui.pageTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  ui.statDebtCard?.addEventListener('click', () => {
+    if (!requireAdmin()) return;
+    switchTab('credit');
+  });
+  ui.statProfitCard?.addEventListener('click', openProfitBreakdown);
+  ui.closeProfitDialog?.addEventListener('click', () => ui.profitDialog.close());
+  ui.profitDialog?.addEventListener('click', (event) => { if (event.target === ui.profitDialog) ui.profitDialog.close(); });
   ui.historyList.addEventListener('click', (event) => { const button = event.target.closest('[data-history-id]'); if (button) showArchivedReceipt(state.history.find((entry) => entry.id === button.dataset.historyId)); });
   document.querySelectorAll('.tab-button[data-tab]').forEach((button) => {
     button.addEventListener('click', () => switchTab(button.dataset.tab));
@@ -1325,7 +1372,7 @@
   const hideInstallModal = () => { ui.installModal.classList.add('hidden'); ui.installModal.setAttribute('aria-hidden', 'true'); };
   const showInstallModal = () => { ui.installModal.classList.remove('hidden'); ui.installModal.removeAttribute('aria-hidden'); };
   window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferredInstallPrompt = event; showInstallModal(); });
-  window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; hideInstallModal(); toast('An shigar da HEFZ|TECH Retail a na’urarka.'); });
+  window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; hideInstallModal(); toast('An shigar da HEFZ|TECH Wholesale & Retail POS a na’urarka.'); });
   ui.installButton.addEventListener('click', async () => {
     if (!deferredInstallPrompt) { toast('Domin shigarwa, yi amfani da Install app / Add to Home Screen daga menu na browser.'); return; }
     const promptEvent = deferredInstallPrompt; deferredInstallPrompt = null; await promptEvent.prompt();
