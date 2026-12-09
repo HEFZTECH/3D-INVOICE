@@ -1,10 +1,10 @@
 (() => {
   'use strict';
-  const STORAGE_KEY = 'arewa-retail-pos-v1';
+  const STORAGE_KEY = 'hefz-retail-pos-v1';
   const HISTORY_KEY = 'past_receipts_data';
   const APP_CONFIG_KEY = '_ht_app_config';
   const DEFAULT_APP_CONFIG = { appMode: 'pharmacy', enableDebt: false, enableExpiry: true, enableLowStock: true, enableVat: false, vatPercentage: 0 };
-  const INVOICE_COUNTER_KEY = 'arewa_pos_serial_counter';
+  const INVOICE_COUNTER_KEY = 'HEFZTECH_pos_serial_counter';
   const RECEIPT_COUNTER_KEY = 'hefz_last_receipt_id';
   const ADMIN_PIN_KEY = 'hefz_admin_pin_hash';
   const ADMIN_RECOVERY_KEY = 'hefz_admin_recovery_hash';
@@ -81,6 +81,8 @@
     storeName: byId('storeName'), storeLocation: byId('storeLocation'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback')
   };
   document.body.appendChild(ui.roleModal);
+  document.body.appendChild(ui.installModal);
+  document.body.appendChild(ui.receiptDialog);
   if (!ui.itemForm || !ui.productForm || !ui.checkoutForm || !ui.checkout) {
     throw new Error('Required POS forms are missing. Verify itemForm, inventoryForm, checkoutForm and btnGenerate in the app markup.');
   }
