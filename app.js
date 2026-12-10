@@ -1293,14 +1293,18 @@
   ui.statReceiptsCard?.addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
   ui.statCashCard?.addEventListener('click', () => {
     if (!requireAdmin()) return;
-    switchTab('pos');
-    ui.pageTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    renderHistory();
+    ui.historyModal.hidden = false;
   });
   ui.statDebtCard?.addEventListener('click', () => {
     if (!requireAdmin()) return;
     switchTab('credit');
+    if (isMobileSidebar()) closeSidebarDrawer(false);
   });
-  ui.statProfitCard?.addEventListener('click', openProfitBreakdown);
+  ui.statProfitCard?.addEventListener('click', () => {
+    if (state.role !== 'admin') return;
+    openProfitBreakdown();
+  });
   ui.closeProfitDialog?.addEventListener('click', () => ui.profitDialog.close());
   ui.profitDialog?.addEventListener('click', (event) => { if (event.target === ui.profitDialog) ui.profitDialog.close(); });
   ui.historyList.addEventListener('click', (event) => { const button = event.target.closest('[data-history-id]'); if (button) showArchivedReceipt(state.history.find((entry) => entry.id === button.dataset.historyId)); });
