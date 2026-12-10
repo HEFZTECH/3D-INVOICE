@@ -22,6 +22,7 @@
 .install-dialog.hidden{display:none!important}
 .app-dialog{position:fixed;z-index:1001;top:50%;left:50%;width:min(600px,calc(100vw - 30px));max-height:min(78vh,720px);transform:translate(-50%,-50%)}
 .app-dialog[hidden]{display:none!important}
+dialog:not([open]){display:none!important}
 
 .fixed{position:fixed}.inset-0{inset:0}.z-50{z-index:50}.items-center{align-items:center}.justify-center{justify-content:center}.bg-black\/80{background-color:rgba(0,0,0,.8)}.backdrop-blur-md{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 
@@ -240,11 +241,13 @@
 .admin-recovery-setup{display:grid;padding:13px;gap:10px;border:1px solid rgba(93,226,180,.2);border-radius:11px;background:rgba(93,226,180,.035)}
 .admin-recovery-setup>p{margin:0;color:#a8bdc8;font-size:10px;line-height:1.5}
 .admin-recovery-code{display:block;padding:12px;border:1px solid rgba(103,212,239,.22);border-radius:8px;color:#a8ebd3;background:rgba(5,17,28,.75);font:700 13px/1.5 'Courier New',monospace;text-align:center;overflow-wrap:anywhere;user-select:all}
-.mobile-cart-bar{position:fixed;z-index:999;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:space-between;padding:11px max(14px,env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));gap:12px;border-top:1px solid rgba(103,212,239,.22);background:rgba(8,20,31,.97);box-shadow:0 -10px 32px rgba(0,0,0,.35);backdrop-filter:blur(14px)}
+.mobile-cart-bar{position:fixed;z-index:1000;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:space-between;padding:11px max(14px,env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));gap:12px;border-top:1px solid rgba(103,212,239,.22);background:rgba(8,20,31,.97);box-shadow:0 -10px 32px rgba(0,0,0,.35);backdrop-filter:blur(14px)}
 .mobile-cart-bar>div{display:grid;min-width:0;gap:3px}
 .mobile-cart-bar strong{color:#dfeef2;font-size:11px}
 .mobile-cart-bar span{color:var(--mint);font-size:17px;font-weight:800}
-.mobile-cart-bar .button{min-height:46px;flex:0 0 auto;padding:0 14px;font-size:11px}
+.mobile-cart-bar .button{min-height:46px;flex:0 0 auto;padding:0 14px;font-size:11px;cursor:pointer;transition:transform .18s,filter .18s,box-shadow .18s}
+.mobile-cart-bar .button:hover{transform:translateY(-2px);filter:brightness(1.12);box-shadow:0 8px 20px rgba(39,192,151,.24)}
+.mobile-cart-bar .button:active{transform:translateY(0) scale(.98);filter:brightness(.96)}
 body.receipt-capture #receiptContainer{width:400px!important;max-width:none!important;margin:0!important}
 body.receipt-capture .receipt-dialog{max-height:none!important;overflow:visible!important}
 body.receipt-capture .manifest-card .table-wrap{max-height:none!important;overflow:visible!important}
@@ -359,13 +362,23 @@ body.sales-mode .topbar-actions{gap:8px}
 .admin-settings-grid .admin-pin-section .button,.admin-settings-grid .admin-pin-section .pin-feedback{grid-column:1/-1}
 .admin-settings-grid .input{min-height:43px;border-radius:11px;background:linear-gradient(135deg,rgba(4,14,24,.78),rgba(17,35,50,.82))}
 .app-mode-config{margin-top:0}
-.profit-dialog{width:min(520px,calc(100vw - 30px))}
-.profit-breakdown{display:grid;margin-top:14px;gap:8px}
-.profit-breakdown>div{display:flex;align-items:center;justify-content:space-between;padding:14px;border:1px solid rgba(146,180,203,.12);border-radius:12px;background:rgba(255,255,255,.025)}
-.profit-breakdown span{color:#a8bbc7;font-size:11px}
-.profit-breakdown strong{color:#eef8fa;font:800 15px Manrope,sans-serif}
-.profit-breakdown .profit-net{border-color:rgba(93,226,180,.25);background:linear-gradient(110deg,rgba(93,226,180,.12),rgba(103,212,239,.055))}
-.profit-breakdown .profit-net strong{color:var(--mint);font-size:18px}
+.profit-dialog{width:min(920px,calc(100vw - 30px));max-height:min(88vh,820px);overflow-y:auto;overscroll-behavior:contain}
+.profit-dialog[open]{display:block}
+.profit-month-section,.profit-daily-section{min-width:0;margin-top:17px}
+.profit-month-section h3,.profit-daily-section h3{margin:0 0 10px;color:#e5f1f5;font:750 13px Manrope,sans-serif}
+.profit-monthly-totals{display:flex;max-height:150px;gap:9px;overflow-x:auto;overflow-y:auto;padding:2px 2px 8px}
+.profit-month-card{display:grid;min-width:165px;gap:8px;padding:13px;border:1px solid rgba(93,226,180,.2);border-radius:12px;background:linear-gradient(135deg,rgba(93,226,180,.09),rgba(103,212,239,.035))}
+.profit-month-card span{color:#a8bbc7;font-size:10px;font-weight:600}
+.profit-month-card strong{color:var(--mint);font:800 16px Manrope,sans-serif}
+.profit-daily-section{min-width:0}
+.profit-daily-scroll{max-height:min(48vh,420px);overflow:auto;border:1px solid rgba(146,180,203,.12);border-radius:11px}
+.profit-daily-table{width:100%;border-collapse:collapse;text-align:left}
+.profit-daily-table th,.profit-daily-table td{padding:11px 12px;border-bottom:1px solid rgba(146,180,203,.1);font-size:10px;white-space:nowrap}
+.profit-daily-table th{position:sticky;top:0;color:#9eb3c0;background:#11283a;font-weight:700}
+.profit-daily-table td{color:#d5e2e8}
+.profit-daily-table tr:last-child td{border-bottom:0}
+.profit-daily-net{color:var(--mint)!important;font-weight:800}
+.profit-history-empty{padding:20px!important;color:#8298a7!important;text-align:center}
 @media(max-width:820px){
   .topbar-actions{max-width:none}
   .admin-settings-grid{grid-template-columns:1fr}

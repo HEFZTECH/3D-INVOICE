@@ -85,7 +85,7 @@
     appModeConfigForm: byId('appModeConfigForm'), appMode: byId('appMode'), enableDebt: byId('enableDebt'), enableDebtLabel: byId('enableDebtLabel'), enableExpiry: byId('enableExpiry'), enableLowStock: byId('enableLowStock'), enableVat: byId('enableVat'), vatPercentage: byId('vatPercentage'), vatPercentageField: byId('vatPercentageField'), appModeConfigFeedback: byId('appModeConfigFeedback'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
     storeName: byId('storeName'), storeLocation: byId('storeLocation'), brandMark: byId('brandMark'), receiptLogo: byId('receiptLogo'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback'),
-    profitDialog: byId('profitDialog'), closeProfitDialog: byId('closeProfitDialog'), profitDialogDate: byId('profitDialogDate'), profitSales: byId('profitSales'), profitCogs: byId('profitCogs'), profitDiscount: byId('profitDiscount'), profitNet: byId('profitNet')
+    profitDialog: byId('profitDialog'), closeProfitDialog: byId('closeProfitDialog'), profitMonthlyTotals: byId('profitMonthlyTotals'), profitDailyHistory: byId('profitDailyHistory')
   };
   document.body.appendChild(ui.roleModal);
   document.body.appendChild(ui.installModal);
@@ -546,6 +546,7 @@
   }
   function applyRole() {
     const admin = isAdmin();
+    if (!admin && ui.profitDialog.open) ui.profitDialog.close();
     ui.roleBadge.textContent = admin ? 'Admin' : 'Sales Boy';
     document.body.classList.toggle('sales-mode', !admin);
     ui.pageTitle.textContent = admin ? 'Shagonka, cikin tsari.' : '⚡ Wurin Siyarwa';
@@ -575,21 +576,45 @@
     }, 0);
   }
   function openProfitBreakdown() {
-    if (!requireAdmin()) return;
-    const todayTransactions = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey());
-    const totalsToday = todayTransactions.reduce((summary, transaction) => {
-      const items = Array.isArray(transaction.items) ? transaction.items : [];
-      summary.gross += Number.isFinite(transaction.gross) ? transaction.gross : items.reduce((sum, item) => sum + number(item.qty) * number(item.price), 0);
-      summary.discount += Number.isFinite(transaction.discount) ? transaction.discount : items.reduce((sum, item) => sum + number(item.discount), 0);
-      summary.cogs += items.reduce((sum, item) => sum + number(item.qty) * (Number.isFinite(item.costPrice) ? number(item.costPrice) : 0), 0);
-      summary.netProfit += calculateNetProfit(items);
-      return summary;
-    }, { gross: 0, discount: 0, cogs: 0, netProfit: 0 });
-    ui.profitDialogDate.textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()).toUpperCase();
-    ui.profitSales.textContent = money.format(totalsToday.gross);
-    ui.profitCogs.textContent = money.format(totalsToday.cogs);
-    ui.profitDiscount.textContent = money.format(totalsToday.discount);
-    ui.profitNet.textContent = money.format(totalsToday.netProfit);
+    if (!isAdmin()) return;
+    const receiptsById = new Map();
+    state.history.forEach((receipt, index) => receiptsById.set(String(receipt.id || `history-${index}`).replace(/^#/, ''), receipt));
+    state.transactions.forEach((receipt, index) => receiptsById.set(String(receipt.id || `transaction-${index}`).replace(/^#/, ''), receipt));
+    const receipts = Array.from(receiptsById.values());
+    const dailyTotals = new Map();
+    const monthlyTotals = new Map();
+    receipts.forEach((receipt) => {
+      const timestamp = new Date(receipt.createdAt || receipt.timestamp);
+      const hasValidDate = Number.isFinite(timestamp.getTime());
+      const items = Array.isArray(receipt.items) ? receipt.items : [];
+      const dayKey = hasValidDate ? localDayKey(timestamp) : 'Unknown Date';
+      const monthKey = hasValidDate ? dayKey.slice(0, 7) : 'Unknown Date';
+      const gross = Number.isFinite(receipt.gross) ? receipt.gross : items.reduce((sum, item) => sum + number(item.qty) * number(item.price), 0);
+      const cogs = items.reduce((sum, item) => sum + number(item.qty) * (Number.isFinite(item.costPrice) ? number(item.costPrice) : 0), 0);
+      const netProfit = calculateNetProfit(items);
+      const daily = dailyTotals.get(dayKey) || { gross: 0, cogs: 0, netProfit: 0 };
+      daily.gross += gross;
+      daily.cogs += cogs;
+      daily.netProfit += netProfit;
+      dailyTotals.set(dayKey, daily);
+      monthlyTotals.set(monthKey, (monthlyTotals.get(monthKey) || 0) + netProfit);
+    });
+    const monthLabel = new Intl.DateTimeFormat('en-NG', { month: 'long', year: 'numeric' });
+    ui.profitMonthlyTotals.innerHTML = Array.from(monthlyTotals.entries())
+      .sort(([a], [b]) => a === 'Unknown Date' ? 1 : b === 'Unknown Date' ? -1 : b.localeCompare(a))
+      .map(([month, profit]) => {
+        const [year, monthNumber] = month.split('-').map(Number);
+        const label = month === 'Unknown Date' ? month : monthLabel.format(new Date(year, monthNumber - 1, 1));
+        return `<div class="profit-month-card"><span>${escapeHtml(label)}</span><strong>${money.format(profit)}</strong></div>`;
+      }).join('') || '<p class="profit-history-empty">Babu bayanan riba na wata tukuna.</p>';
+    const dateLabel = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short', year: 'numeric' });
+    ui.profitDailyHistory.innerHTML = Array.from(dailyTotals.entries())
+      .sort(([a], [b]) => a === 'Unknown Date' ? 1 : b === 'Unknown Date' ? -1 : b.localeCompare(a))
+      .map(([day, totals]) => {
+        if (day === 'Unknown Date') return `<tr><td>${day}</td><td>${money.format(totals.gross)}</td><td>${money.format(totals.cogs)}</td><td class="profit-daily-net">${money.format(totals.netProfit)}</td></tr>`;
+        const [year, month, date] = day.split('-').map(Number);
+        return `<tr><td>${dateLabel.format(new Date(year, month - 1, date))}</td><td>${money.format(totals.gross)}</td><td>${money.format(totals.cogs)}</td><td class="profit-daily-net">${money.format(totals.netProfit)}</td></tr>`;
+      }).join('') || '<tr><td class="profit-history-empty" colspan="4">Babu bayanan ciniki tukuna.</td></tr>';
     if (!ui.profitDialog.open) ui.profitDialog.showModal();
   }
   function renderStats() {
