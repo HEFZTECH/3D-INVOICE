@@ -13,8 +13,12 @@
   const AUTO_BACKUP_SNAPSHOT_KEY = 'hefz_auto_backup_snapshot';
   const BACKUP_EXPORT_TIMESTAMP_KEY = 'hefz_last_backup_export_at';
   const LICENSE_KEY = 'hefz_license_activated';
-  const MAX_TRIAL_RECEIPTS = 10;
-  const VALID_ACTIVATION_KEYS = new Set(['HEFZ-2026-PRO', 'HEFZ-KANO-001', 'HEFZ-VIP-8899', 'HEFZ-TRADE-5050']);
+  const INSTALL_TIMESTAMP_KEY = 'hefz_install_timestamp';
+  const DEVICE_ID_KEY = 'hefz_device_id';
+  const LANGUAGE_KEY = 'hefz_language';
+  const OBFUSCATED_METRIC_PREFIX = 'htm1:';
+  const LICENSE_SECRET_SALT = 'HEFZTECH-POS-LICENSE-2026-CHANGE-BEFORE-PRODUCTION';
+  const TRIAL_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
   const MAX_PARTICLES = 300;
   const RECEIPT_PAPER_WIDTHS = { '58mm': '58mm', '80mm': '80mm', a4: '100%' };
   const RECEIPT_PAPER_FONT_SIZES = { '58mm': '8.5pt', '80mm': '9pt', a4: '10pt' };
@@ -62,12 +66,35 @@
     return config;
   }
   let appConfig = loadAppConfig();
+  function getOrCreateInstallMetadata() {
+    try {
+      let installedAt = Number(localStorage.getItem(INSTALL_TIMESTAMP_KEY));
+      if (!Number.isFinite(installedAt) || installedAt <= 0) {
+        installedAt = Date.now();
+        localStorage.setItem(INSTALL_TIMESTAMP_KEY, String(installedAt));
+      }
+      let deviceId = localStorage.getItem(DEVICE_ID_KEY);
+      if (!deviceId) {
+        const bytes = new Uint8Array(8);
+        window.crypto.getRandomValues(bytes);
+        const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+        deviceId = `HEFZ-${hex.match(/.{4}/g).join('-')}`;
+        localStorage.setItem(DEVICE_ID_KEY, deviceId);
+      }
+      return { installedAt, deviceId };
+    } catch (error) {
+      console.error('Installation metadata could not be read or saved.', error);
+      throw error;
+    }
+  }
+  const installMetadata = getOrCreateInstallMetadata();
   byId('adminRecoveryCode').insertAdjacentHTML('afterend', '<button id="copyAdminRecoveryCode" class="button button-outline" type="button">📋 Kwafi Lambar Sirri (Copy Code)</button>');
   byId('adminRecoverySetupFeedback').insertAdjacentHTML('beforebegin', '<label class="field" for="adminSecurityQuestion">Tambayar Tsaro (Security Question)<select id="adminSecurityQuestion" class="input"><option value="">Zaɓi tambaya (na zaɓi)</option><option value="Wane gari aka haife ka?">Wane gari aka haife ka?</option><option value="Menene sunan dabbar da ka fi so?">Menene sunan dabbar da ka fi so?</option><option value="Mene ne sunan makarantarku ta fari?">Mene ne sunan makarantarku ta fari?</option></select></label><label class="field" for="adminSecurityAnswer">Amsar Tambayar Tsaro<input id="adminSecurityAnswer" class="input" type="text" autocomplete="off"></label>');
   byId('adminRecoveryCodeInput').closest('label').insertAdjacentHTML('afterend', '<p id="adminRecoverySecurityQuestion" class="pin-feedback" role="status"></p><label class="field" for="adminRecoverySecurityAnswer">Ko kuma amsa Tambayar Tsaro<input id="adminRecoverySecurityAnswer" class="input" type="text" autocomplete="off"></label>');
   const backupReminder = document.createElement('dialog');
   backupReminder.id = 'backupReminder';
   backupReminder.className = 'app-dialog';
+  backupReminder.dataset.adminOnly = '';
   backupReminder.setAttribute('aria-labelledby', 'backupReminderTitle');
   backupReminder.innerHTML = '<span class="section-kicker">AJIYAR BAYANAI</span><h2 id="backupReminderTitle">⚠️ GARGAƊI</h2><p>⚠️ GARGAƊI: Ba ka yi ajiyar bayanan kasuwancinka na yau ba tukunna. Danna madannin da ke ƙasa don kare bayananka daga bacewa.</p><button id="backupReminderExport" class="button button-primary" type="button">⇩ Ajiye Bayanai a Waje Yanzu</button>';
   document.body.appendChild(backupReminder);
@@ -80,13 +107,110 @@
     creditRows: byId('creditRows'), emptyCredit: byId('emptyCredit'), creditCount: byId('creditCount'), ledgerCount: byId('ledgerCount'), statSales: byId('statSales'), statDocs: byId('statDocs'), statDebt: byId('statDebt'), ledgerDebtTotal: byId('ledgerDebtTotal'), statCashCard: byId('statCashCard'), statReceiptsCard: byId('statReceiptsCard'), statDebtCard: byId('statDebtCard'), statProfitCard: byId('statProfitCard'),
     historyButton: byId('openHistory'), historyCount: byId('historyCount'), historyModal: byId('historyModal'), historyList: byId('historyList'), installModal: byId('installModal'), installButton: byId('installAppButton'), installLater: byId('installLaterButton'),
     receiptId: byId('receiptId'), receiptDate: byId('receiptDate'), receiptPayment: byId('receiptPayment'), receiptCustomer: byId('receiptCustomer'), receiptLines: byId('receiptLineItems'), rSubtotal: byId('rSubtotal'), rDiscount: byId('rDiscount'), rTotal: byId('rTotal'), rPaidRow: byId('rPaidRow'), rPaid: byId('rPaid'), rBalanceRow: byId('rBalanceRow'), rBalance: byId('rBalance'), receiptSeal: byId('receiptSeal'), receiptContainer: byId('receiptContainer'), receiptDialog: byId('receiptDialog'), closeReceiptDialog: byId('closeReceiptDialog'), exportButton: byId('btnExport'), printButton: byId('btnPrint'), exportStatus: byId('exportStatus'), mobileCartBar: byId('mobileCartBar'), mobileCartCount: byId('mobileCartCount'), mobileCartTotal: byId('mobileCartTotal'), openCartReceipt: byId('openCartReceipt'),
-    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoverySecurityQuestion: byId('adminRecoverySecurityQuestion'), adminRecoverySecurityAnswer: byId('adminRecoverySecurityAnswer'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), copyAdminRecoveryCode: byId('copyAdminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminSecurityQuestion: byId('adminSecurityQuestion'), adminSecurityAnswer: byId('adminSecurityAnswer'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), defaultAdminPinHint: byId('defaultAdminPinHint'), exportBackup: byId('exportBackup'), backupReminder: byId('backupReminder'), backupReminderExport: byId('backupReminderExport'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
+    roleBadge: byId('roleBadge'), roleSwitch: byId('roleSwitch'), roleModal: byId('roleModal'), adminLoginForm: byId('adminLoginForm'), adminPinInput: byId('adminPinInput'), adminLoginFeedback: byId('adminLoginFeedback'), forgotAdminPin: byId('forgotAdminPin'), adminRecoveryForm: byId('adminRecoveryForm'), adminRecoveryCodeInput: byId('adminRecoveryCodeInput'), adminRecoverySecurityQuestion: byId('adminRecoverySecurityQuestion'), adminRecoverySecurityAnswer: byId('adminRecoverySecurityAnswer'), adminRecoveryNewPin: byId('adminRecoveryNewPin'), adminRecoveryConfirmPin: byId('adminRecoveryConfirmPin'), adminRecoveryFeedback: byId('adminRecoveryFeedback'), adminRecoverySetup: byId('adminRecoverySetup'), adminRecoveryCode: byId('adminRecoveryCode'), copyAdminRecoveryCode: byId('copyAdminRecoveryCode'), saveAdminRecoveryCode: byId('saveAdminRecoveryCode'), adminSecurityQuestion: byId('adminSecurityQuestion'),     adminSecurityAnswer: byId('adminSecurityAnswer'), adminRecoverySetupFeedback: byId('adminRecoverySetupFeedback'), cancelAdminRecovery: byId('cancelAdminRecovery'), exportBackup: byId('exportBackup'), backupReminder: byId('backupReminder'), backupReminderExport: byId('backupReminderExport'), chooseBackup: byId('chooseBackup'), backupFile: byId('backupFile'), importMode: byId('importMode'), statProfit: byId('statProfit'),
     adminSettings: byId('adminSettings'), openAdminSettings: byId('openAdminSettings'), closeAdminSettings: byId('closeAdminSettings'),
     appModeConfigForm: byId('appModeConfigForm'), appMode: byId('appMode'), enableDebt: byId('enableDebt'), enableDebtLabel: byId('enableDebtLabel'), enableExpiry: byId('enableExpiry'), enableLowStock: byId('enableLowStock'), enableVat: byId('enableVat'), vatPercentage: byId('vatPercentage'), vatPercentageField: byId('vatPercentageField'), appModeConfigFeedback: byId('appModeConfigFeedback'),
     trialBanner: byId('trialBanner'), trialReceiptsRemaining: byId('trialReceiptsRemaining'), activateLicenseButton: byId('activateLicenseButton'), activationDialog: byId('activationDialog'), activationForm: byId('activationForm'), activationKeyInput: byId('activationKeyInput'), activationMessage: byId('activationMessage'),
     storeName: byId('storeName'), storeLocation: byId('storeLocation'), brandMark: byId('brandMark'), receiptLogo: byId('receiptLogo'), receiptStoreName: byId('receiptStoreName'), receiptStoreAddress: byId('receiptStoreAddress'), receiptStorePhone: byId('receiptStorePhone'), storeSettingsForm: byId('storeSettingsForm'), settingStoreName: byId('settingStoreName'), settingStoreAddress: byId('settingStoreAddress'), settingStorePhone: byId('settingStorePhone'), settingPaperWidth: byId('settingPaperWidth'), adminPinForm: byId('adminPinForm'), currentAdminPin: byId('currentAdminPin'), newAdminPin: byId('newAdminPin'), confirmAdminPin: byId('confirmAdminPin'), pinFeedback: byId('pinFeedback'),
     profitDialog: byId('profitDialog'), closeProfitDialog: byId('closeProfitDialog'), profitMonthlyTotals: byId('profitMonthlyTotals'), profitDailyHistory: byId('profitDailyHistory')
   };
+  ui.historyButton.removeAttribute('data-admin-only');
+  const barcodeField = document.createElement('label');
+  barcodeField.className = 'field full-field';
+  barcodeField.innerHTML = 'Barcode / Scanner <span>Scan a barcode or type its code, then press Enter</span><input id="productBarcodeLookup" class="input" type="text" inputmode="none" autocomplete="off" placeholder="Scan barcode…"><button id="openBarcodeCamera" class="button button-outline" type="button">📷 Scan with camera</button>';
+  ui.itemForm.querySelector('.full-field').before(barcodeField);
+  const inventoryBarcodeField = document.createElement('label');
+  inventoryBarcodeField.className = 'field';
+  inventoryBarcodeField.innerHTML = 'Barcode <span>Optional product barcode</span><input id="newProductBarcode" class="input" type="text" autocomplete="off" placeholder="Enter barcode">';
+  ui.newProductName.closest('label').after(inventoryBarcodeField);
+  const transferOption = document.createElement('label');
+  transferOption.className = 'payment-option';
+  transferOption.innerHTML = '<input type="radio" name="paymentType" value="transfer"><span class="payment-radio"></span><span><strong>Transfer / POS</strong><small>Bank payment</small></span><b>⇄</b>';
+  ui.paymentRadios[0].closest('.payment-option').after(transferOption);
+  ui.paymentRadios = document.querySelectorAll('input[name="paymentType"]');
+  const dashboardStats = byId('statCashCard');
+  dashboardStats.querySelector('small').textContent = 'Cash received';
+  dashboardStats.querySelector('.stat-caption').textContent = 'Cash received today';
+  dashboardStats.insertAdjacentHTML('beforebegin', '<button class="stat-card" id="statTotalSalesCard" data-admin-only type="button"><span class="stat-icon cyan">∑</span><div><small>Total sales</small><strong id="statTotalSales">₦0.00</strong><span class="stat-caption">Gross sales today</span></div></button>');
+  dashboardStats.insertAdjacentHTML('afterend', '<button class="stat-card" id="statBankCard" data-admin-only type="button"><span class="stat-icon cyan">⇄</span><div><small>Bank / transfer received</small><strong id="statBank">₦0.00</strong><span class="stat-caption">Transfer / POS received</span></div></button>');
+  byId('btnExport').insertAdjacentHTML('afterend', '<button id="btnShareWhatsApp" class="button button-outline" type="button">Tura a WhatsApp (Share image)</button><button id="btnWhatsAppText" class="button button-outline" type="button">Send text via WhatsApp</button>');
+  const languageButton = document.createElement('button');
+  languageButton.id = 'languageToggle';
+  languageButton.className = 'button button-outline';
+  languageButton.type = 'button';
+  languageButton.setAttribute('aria-label', 'Switch language');
+  languageButton.textContent = localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'EN | HA' : 'HA | EN';
+  byId('roleSwitch').before(languageButton);
+  const drivePanel = document.createElement('div');
+  drivePanel.className = 'drive-backup-setup';
+  drivePanel.innerHTML = '<label class="field" for="driveClientId">Google OAuth Client ID <span>Optional. Configure a Google Web OAuth client with Drive API enabled.</span><input id="driveClientId" class="input" type="text" autocomplete="off" placeholder="xxxx.apps.googleusercontent.com"></label><button id="connectDriveBackup" class="button button-outline" type="button">Connect Google Drive Auto-Backup</button><span id="driveBackupStatus" role="status" aria-live="polite"></span>';
+  byId('adminTools').querySelector('.backup-actions').appendChild(drivePanel);
+  const backupBanner = document.createElement('section');
+  backupBanner.id = 'backupReminderBanner';
+  backupBanner.className = 'trial-banner backup-reminder-banner';
+  backupBanner.setAttribute('data-admin-only', '');
+  backupBanner.setAttribute('role', 'status');
+  backupBanner.innerHTML = '<p>It has been 3 days since the last backup. Export a copy to protect your shop data.</p><button id="backupBannerExport" class="button button-outline" type="button">Export backup</button>';
+  byId('adminTools').before(backupBanner);
+  const trainingButton = document.createElement('button');
+  trainingButton.id = 'trainingModeToggle';
+  trainingButton.className = 'button button-outline training-mode-toggle';
+  trainingButton.type = 'button';
+  trainingButton.setAttribute('aria-pressed', 'false');
+  trainingButton.textContent = 'Yanayin Koyo / Training Mode';
+  byId('roleBadge').after(trainingButton);
+  const salesArchiveButton = document.createElement('button');
+  salesArchiveButton.id = 'salesReceiptArchiveButton';
+  salesArchiveButton.className = 'button button-outline sales-archive-button';
+  salesArchiveButton.type = 'button';
+  salesArchiveButton.textContent = 'Rasitin Yau / Receipt Archive';
+  byId('roleBadge').after(salesArchiveButton);
+  const trainingBanner = document.createElement('section');
+  trainingBanner.id = 'trainingModeBanner';
+  trainingBanner.className = 'trial-banner training-mode-banner';
+  trainingBanner.hidden = true;
+  trainingBanner.innerHTML = '<p>YANAYIN KOYO — Ba a lissafa wannan a kuɗin shago ba / TRAINING MODE — Practice Only</p>';
+  byId('trialBanner').after(trainingBanner);
+  const receiptStatus = document.createElement('div');
+  receiptStatus.id = 'receiptRecordStatus';
+  receiptStatus.className = 'receipt-record-status';
+  receiptStatus.hidden = true;
+  byId('receiptContainer').querySelector('.receipt-meta').before(receiptStatus);
+  const voidButton = document.createElement('button');
+  voidButton.id = 'voidReceiptButton';
+  voidButton.className = 'button button-danger';
+  voidButton.type = 'button';
+  voidButton.textContent = 'Soke Rasiti / Void receipt';
+  byId('receiptDialog').querySelector('.receipt-actions').appendChild(voidButton);
+  const auditLog = document.createElement('section');
+  auditLog.id = 'voidAuditLog';
+  auditLog.className = 'void-audit-log';
+  auditLog.dataset.adminOnly = '';
+  auditLog.innerHTML = '<h3>VOID AUDIT LOG / TARIHIN SOKE RASITI</h3><div id="voidAuditEntries"></div>';
+  byId('historyModal').appendChild(auditLog);
+  const voidAuditEntries = byId('voidAuditEntries');
+  const actionConfirm = document.createElement('dialog');
+  actionConfirm.id = 'actionConfirmDialog';
+  actionConfirm.className = 'app-dialog action-confirm-dialog';
+  actionConfirm.innerHTML = '<h2 id="actionConfirmTitle"></h2><p id="actionConfirmMessage"></p><div class="action-confirm-buttons"><button id="actionConfirmCancel" class="button button-safe" type="button">A’a / Cancel</button><button id="actionConfirmAccept" class="button button-danger" type="button">Tabbatar / Confirm</button></div>';
+  document.body.appendChild(actionConfirm);
+  const voidReasonDialog = document.createElement('dialog');
+  voidReasonDialog.id = 'voidReasonDialog';
+  voidReasonDialog.className = 'app-dialog void-reason-dialog';
+  voidReasonDialog.innerHTML = '<form id="voidReasonForm" class="entry-form"><h2>Soke Rasiti / Void receipt</h2><p>Zaɓi ko shigar da dalili / Select or enter a reason.</p><label class="field" for="voidReasonSelect">Dalili / Reason<select id="voidReasonSelect" class="input" required><option value="">Zaɓi dalili / Select a reason</option><option value="wrong-quantity">Kuskuren Adadi / Wrong Quantity</option><option value="customer-cancelled">Kwastoma ya fasa / Customer Cancelled</option><option value="wrong-item">Kuskuren Kaya / Wrong Item</option><option value="duplicate-sale">An rubuta sau biyu / Duplicate Sale</option><option value="other">Wani dalili / Other</option></select></label><label class="field" for="voidReasonDetails">Ƙarin bayani ko dalili / Details or reason<input id="voidReasonDetails" class="input" type="text" maxlength="160" autocomplete="off"></label><p id="voidReasonError" class="pin-feedback" role="alert" hidden></p><div class="action-confirm-buttons"><button id="voidReasonCancel" class="button button-safe" type="button">A’a / Cancel</button><button class="button button-danger" type="submit">Soke Rasiti / Void receipt</button></div></form>';
+  document.body.appendChild(voidReasonDialog);
+  byId('profitDialog').setAttribute('data-admin-only', '');
+  const cameraDialog = document.createElement('dialog');
+  cameraDialog.id = 'barcodeCameraDialog';
+  cameraDialog.className = 'app-dialog';
+  cameraDialog.innerHTML = '<div class="dialog-head"><div><span class="section-kicker">BARCODE SCANNER</span><h2>Scan product barcode</h2><p>Keep the barcode inside the camera frame.</p></div><button id="closeBarcodeCamera" class="dialog-close" type="button" aria-label="Close camera">×</button></div><video id="barcodeVideo" playsinline muted style="width:100%;max-height:55vh;border-radius:12px;background:#000"></video><p id="barcodeScanStatus" role="status" aria-live="polite"></p>';
+  document.body.appendChild(cameraDialog);
+  ui.cameraDialog = cameraDialog;
+  const adminSetupDialog = document.createElement('dialog');
+  adminSetupDialog.id = 'adminFirstRunDialog';
+  adminSetupDialog.className = 'app-dialog activation-dialog';
+  adminSetupDialog.innerHTML = '<div class="activation-content"><span class="section-kicker">FIRST-TIME SECURITY SETUP</span><h2>Create your Admin PIN</h2><p>Set a private 4-digit PIN. Your one-time recovery code will be shown after saving.</p><form id="firstAdminPinForm" class="entry-form" novalidate><label class="field">New 4-digit PIN<input id="firstAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label><label class="field">Confirm PIN<input id="confirmFirstAdminPin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label><button class="button button-primary" type="submit">Create PIN</button></form><section id="firstAdminRecovery" hidden><p>Save this per-install Recovery Code somewhere safe. It cannot be shown again.</p><code id="firstAdminRecoveryCode" class="admin-recovery-code"></code><button id="confirmFirstAdminRecovery" class="button button-primary" type="button">I have saved the Recovery Code</button></section><p id="firstAdminSetupFeedback" class="pin-feedback" role="status" aria-live="polite" hidden></p></div>';
+  document.body.appendChild(adminSetupDialog);
   document.body.appendChild(ui.roleModal);
   document.body.appendChild(ui.installModal);
   document.body.appendChild(ui.receiptDialog);
@@ -96,11 +220,41 @@
   ui.saveAdminRecoveryCode.disabled = true;
   const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const state = {
-    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1, lastReceiptNumber: 0, invoiceCounterReady: false, viewingArchive: false, role: 'sales', settings: { storeName: 'HEFZ|TECH TRADE HOUSE', address: 'KANO, NIGERIA', phone: '', paperWidth: '58mm' }, stats: { cashRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
+    inventory: [], items: [], credits: [], transactions: [], history: [], nextInvoiceNumber: 1, lastReceiptNumber: 0, invoiceCounterReady: false, viewingArchive: false, role: 'sales', trainingMode: false, trainingSavedItems: null, settings: { storeName: 'HEFZ|TECH TRADE HOUSE', address: 'KANO, NIGERIA', phone: '', paperWidth: '58mm' },     stats: { cashRevenue: 0, bankRevenue: 0, receipts: 0, dayKey: localDayKey() }, activeTab: 'pos',
     receipt: { id: '', date: new Date().toISOString(), formattedDate: '', payment: 'cash', customer: null, paidAmount: 0, balanceDue: 0 }
   };
+  let barcodeScanPending = false;
   const particleModel = { aura: { color: [76, 190, 255], speed: 1 }, pointer: { x: -1000, y: -1000 } };
   const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+  function encodeFinancialMetrics(value) {
+    const copy = JSON.parse(JSON.stringify(value));
+    const visit = (entry) => {
+      if (Array.isArray(entry)) { entry.forEach(visit); return; }
+      if (!entry || typeof entry !== 'object') return;
+      Object.keys(entry).forEach((key) => {
+        if (['costPrice', 'netProfit'].includes(key) && typeof entry[key] === 'number') {
+          entry[key] = OBFUSCATED_METRIC_PREFIX + btoa(String(entry[key]));
+        } else visit(entry[key]);
+      });
+    };
+    visit(copy);
+    return copy;
+  }
+  function decodeFinancialMetrics(value) {
+    const visit = (entry) => {
+      if (Array.isArray(entry)) { entry.forEach(visit); return; }
+      if (!entry || typeof entry !== 'object') return;
+      Object.keys(entry).forEach((key) => {
+        const metric = entry[key];
+        if (['costPrice', 'netProfit'].includes(key) && typeof metric === 'string' && metric.startsWith(OBFUSCATED_METRIC_PREFIX)) {
+          const decoded = Number(atob(metric.slice(OBFUSCATED_METRIC_PREFIX.length)));
+          if (Number.isFinite(decoded)) entry[key] = decoded;
+        } else visit(metric);
+      });
+    };
+    visit(value);
+    return value;
+  }
   const isAdmin = () => state.role === 'admin';
   function syncAppModeControls() {
     const pharmacyMode = ui.appMode.value === 'pharmacy';
@@ -166,6 +320,14 @@
   }
   function showActivationLock() {
     if (isLicenseActivated() || ui.activationDialog.open) return;
+    let deviceCard = byId('activationDeviceId');
+    if (!deviceCard) {
+      ui.activationForm.insertAdjacentHTML('beforebegin', `<p class="activation-device">Device ID: <strong id="activationDeviceId">${escapeHtml(installMetadata.deviceId)}</strong></p><p class="trial-expiry" id="trialExpiryText"></p>`);
+      deviceCard = byId('activationDeviceId');
+    }
+    const trialEnds = new Date(installMetadata.installedAt + TRIAL_DURATION_MS);
+    byId('trialExpiryText').textContent = `7-day trial ends: ${dateTimeLabel(trialEnds)}`;
+    ui.activationKeyInput.placeholder = 'ACT-XXXX-XXXX-XXXX';
     ui.activationDialog.showModal();
     ui.activationKeyInput.focus();
   }
@@ -175,10 +337,21 @@
       if (ui.activationDialog.open) ui.activationDialog.close();
       return;
     }
-    const remaining = Math.max(0, MAX_TRIAL_RECEIPTS - state.lastReceiptNumber);
-    ui.trialReceiptsRemaining.textContent = String(remaining);
+    const remaining = Math.max(0, TRIAL_DURATION_MS - (Date.now() - installMetadata.installedAt));
+    const days = Math.ceil(remaining / (24 * 60 * 60 * 1000));
+    ui.trialReceiptsRemaining.textContent = String(days);
     ui.trialBanner.hidden = remaining === 0;
+    ui.trialBanner.querySelector('p').innerHTML = translate(
+      `Gwajin cikakken amfani na kwanaki 7: saura <strong>${days}</strong>. Kunna lasisi domin ci gaba bayan gwajin.`,
+      `7-day full-access trial: <strong>${days}</strong> day${days === 1 ? '' : 's'} remaining. Activate to continue after the trial.`
+    );
     if (remaining === 0) showActivationLock();
+  }
+  async function createActivationKey(deviceId) {
+    if (!window.crypto?.subtle) throw new Error('Web Crypto SHA-256 is unavailable.');
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${deviceId}${LICENSE_SECRET_SALT}`));
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('').slice(0, 12).toUpperCase();
+    return `ACT-${hash.slice(0, 4)}-${hash.slice(4, 8)}-${hash.slice(8, 12)}`;
   }
   const requireAdmin = () => {
     if (isAdmin()) return true;
@@ -186,14 +359,231 @@
     return false;
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const dateTimeLabel = (date) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+  const dateTimeLabel = (date) => new Intl.DateTimeFormat(translate('ha-NG', 'en-NG'), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+  const UI_COPY = [
+    ['.sidebar-nav-label[data-view=panel-pos]', 'Wurin Siyarwa', 'POS counter'],
+    ['.sidebar-nav-label[data-view=panel-inventory]', 'Ma’ajin Kaya', 'Inventory'],
+    ['.sidebar-nav-label[data-view=panel-credit]', 'Littafin Bashi', 'Debt book'],
+    ['.sidebar-footer', 'An ajiye bayanai a wannan na’ura', 'Data saved on this device'],
+    ['.sidebar-footer small', 'AJIYAR NA’URA · A SHIRYE', 'LOCAL STORAGE · READY'],
+    ['.connection-badge', 'Ana aiki ba tare da intanet ba', 'Offline-ready'],
+    ['#trialBanner button', 'Kunna Manhaja', 'Activate license'],
+    ['#adminTools .section-kicker', 'KULAWA DA BAYANAI', 'DATA MANAGEMENT'],
+    ['#adminTools h2', 'Ajiyar Bayanai', 'Data backups'],
+    ['#adminTools p', 'A fitar ko a dawo da bayanan ciniki, kaya da bashi.', 'Export or restore sales, inventory, and debt data.'],
+    ['#exportBackup', 'Ajiye Bayanai a Waje', 'Export data backup'],
+    ['#chooseBackup', 'Dawo da Bayanai', 'Import backup'],
+    ['.import-mode', 'Yadda za a dawo da bayanai', 'Restore method'],
+    ['#newProductName', 'Sunan kaya', 'Product name'],
+    ['#newProductBarcode', 'Barcode', 'Barcode'],
+    ['#newProductStock', 'Adadin da ke ma’aji', 'Stock quantity'],
+    ['#newProductExpiry', 'Ranar ƙarewa', 'Expiry date'],
+    ['#newProductAlert', 'Matakin gargaɗin ƙarancin kaya', 'Low-stock alert level'],
+    ['#itemQty', 'Adadi', 'Quantity'],
+    ['#itemPrice', 'Farashin guda', 'Unit price'],
+    ['#itemDiscount', 'Rangwame / Rarrafe (₦)', 'Discount (₦)'],
+    ['#itemForm > label:nth-of-type(3) > span', 'Rangwame kan layi guda', 'Discount per item'],
+    ['label[for=productSearch] span', 'Neman kaya', 'Search inventory'],
+    ['label[for=productBarcodeLookup] span', 'Duba barcode da na’ura ko rubuta lambar, sannan danna Enter', 'Scan or type a barcode, then press Enter'],
+    ['#productBarcodeLookup + button', 'Duba da kyamara', 'Scan with camera'],
+    ['#productBarcodeLookup', 'Na’urar karanta barcode', 'Barcode scanner'],
+    ['#itemForm > label:nth-child(1) > span', 'Duba barcode da na’ura ko rubuta lambar, sannan danna Enter', 'Scan or type a barcode, then press Enter'],
+    ['#itemForm > label:nth-child(2) > span', 'Neman kaya daga ma’aji', 'Search inventory'],
+    ['.field-row .field:first-child > span', 'Adadin kaya', 'Quantity'],
+    ['.field-row .field:last-child > span', 'Farashin guda · ₦', 'Unit price · ₦'],
+    ['.form-hint', 'Rangwame yana rage jimillar layin kayan da aka zaɓa.', 'The discount reduces the selected item line total.'],
+    ['#inventoryForm .field:nth-of-type(1) > span', 'Sunan kaya', 'Product name'],
+    ['#inventoryForm .field:nth-of-type(2) > span', 'Lambar barcode ta kaya (na zaɓi)', 'Optional product barcode'],
+    ['#inventoryForm label:nth-of-type(3) > span', 'Farashin sayarwa · ₦', 'Sale price · ₦'],
+    ['#inventoryForm .field:nth-of-type(5) > span', 'Bar fanko idan ba a bin diddigin adadi', 'Leave blank to disable stock tracking'],
+    ['#inventoryForm .field:nth-of-type(6) > span', 'Zaɓi ranar ƙarewar kaya', 'Set the product expiry date'],
+    ['#inventoryForm .field:nth-of-type(7) > span', 'Gargaɗi idan kaya ya kai wannan adadi ko ƙasa', 'Alert when stock reaches this quantity'],
+    ['#debtorName', 'Sunan mai bashi', 'Customer name'],
+    ['#debtorPhone', 'Lambar waya', 'Phone number'],
+    ['#cashDeposit', 'Kuɗin da aka biya yanzu (₦)', 'Cash deposit (₦)'],
+    ['#inventoryAlertSummary strong', 'Gargaɗin Ma’aji', 'Inventory alerts'],
+    ['#emptyInventory strong', 'Ma’aji babu komai', 'Inventory is empty'],
+    ['#emptyInventory p', 'Ƙara kaya domin su bayyana a POS.', 'Add products to make them available at the POS.'],
+    ['#panel-credit .credit-card h3', 'Asusun masu bashi', 'Customer debt accounts'],
+    ['#panel-credit .credit-card p', 'Tarihin bashi da ragowar kuɗin da ake bi', 'Credit history and outstanding balance'],
+    ['#panel-credit .empty-state strong', 'Babu bashin da aka rubuta', 'No debts recorded'],
+    ['#historyTitle', 'Bayanai na Baya', 'Transaction history'],
+    ['#profitDialogTitle', 'Taƙaitaccen Ribar Kasuwanci', 'Business profit summary'],
+    ['#closeProfitDialog', 'Rufe', 'Close'],
+    ['#receiptStoreAddress', 'KANO, NIGERIA', 'KANO, NIGERIA'],
+    ['#receiptContainer .receipt-meta div:nth-child(1) span', 'RASITI', 'RECEIPT'],
+    ['#receiptContainer .receipt-meta div:nth-child(2) span', 'LOKACI', 'DATE'],
+    ['#receiptContainer .receipt-meta div:nth-child(3) span', 'BIYA', 'PAYMENT'],
+    ['#receiptContainer .receipt-totals > div:nth-child(1) span', 'Jimillar kafin rangwame', 'Gross subtotal'],
+    ['#receiptContainer .receipt-totals > div:nth-child(2) span', 'Rangwame duka', 'Total discount'],
+    ['#receiptContainer .receipt-net span', 'JIMILLA', 'TOTAL'],
+    ['#receiptContainer .receipt-footer > strong', 'MUN GODE DA ZUWA!', 'THANK YOU FOR YOUR VISIT!'],
+    ['#receiptContainer .receipt-footer > span', 'Allah ya albarkaci kasuwancinka.', 'We appreciate your business.'],
+    ['#receiptContainer .receipt-copy', 'KWAFI GA KWASTOMA', 'CUSTOMER COPY'],
+    ['#receiptContainer .receipt-brand p:last-of-type', 'MUN GODE DA KASUWANCI', 'THANK YOU FOR YOUR PATRONAGE'],
+    ['#panel-pos .session-tag', 'Sabon ciniki', 'New sale'],
+    ['#panel-pos thead th:nth-child(1)', 'Kaya', 'Product'],
+    ['#panel-pos thead th:nth-child(2)', 'Adadi', 'Quantity'],
+    ['#panel-pos thead th:nth-child(3)', 'Rangwame', 'Discount'],
+    ['#panel-pos thead th:nth-child(4)', 'Jimilla', 'Total'],
+    ['#panel-pos thead th:nth-child(5) .sr-only', 'Aiki', 'Action'],
+    ['#panel-inventory .inventory-form-card h3', 'Rijista sabon kaya', 'Register a product'],
+    ['#panel-inventory .inventory-list-card h3', 'Kayan da ke ma’aji', 'Inventory products'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(1)', 'Sunan kaya', 'Product name'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(2)', 'Farashin sayarwa', 'Sale price'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(3)', 'Farashin Sari (₦)', 'Cost price (₦)'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(4)', 'Adadi / Gargaɗi', 'Stock / alert'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(5)', 'Ranar ƙarewa', 'Expiry date'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(6)', 'An ƙara', 'Added'],
+    ['#panel-inventory .inventory-list-card thead th:nth-child(7) .sr-only', 'Aiki', 'Action'],
+    ['#panel-credit .credit-card .card-heading p', 'Tarihin bashi da ragowar kuɗin da ake bi', 'Credit history and outstanding balance'],
+    ['#panel-credit .empty-state p', 'Zaɓi “Saka a Bashi” a wurin POS domin fara rijista.', 'Choose “Credit / Debt” at the POS to record a debt.'],
+    ['#panel-credit .credit-table thead th:nth-child(1)', 'Kwastoma', 'Customer'],
+    ['#panel-credit .credit-table thead th:nth-child(2)', 'Lambar waya', 'Phone'],
+    ['#panel-credit .credit-table thead th:nth-child(3)', 'Rasiti / kwanan wata', 'Receipt / date'],
+    ['#panel-credit .credit-table thead th:nth-child(4)', 'Bashi na farko', 'Original debt'],
+    ['#panel-credit .credit-table thead th:nth-child(5)', 'An biya', 'Paid'],
+    ['#panel-credit .credit-table thead th:nth-child(6)', 'Ragowa', 'Balance'],
+    ['#panel-credit .credit-table thead th:nth-child(7)', 'Matsayi', 'Status'],
+    ['#panel-credit .credit-table thead th:nth-child(8)', 'Aiki', 'Action'],
+    ['#panel-credit .credit-table thead th:nth-child(8) .sr-only', 'Aiki', 'Action'],
+    ['#settingStoreName', 'Sunan shago', 'Store name'],
+    ['#settingStoreAddress', 'Wuri / Adireshi', 'Location / address'],
+    ['#settingStorePhone', 'Lambar waya', 'Phone number'],
+    ['#settingPaperWidth', 'Girman takardar rasiti', 'Receipt paper size'],
+    ['#settingPaperWidth option[value="58mm"]', '58mm (Ƙaramar na’urar POS ta Bluetooth — Tsoho)', '58mm (Mini Bluetooth POS printer — default)'],
+    ['#settingPaperWidth option[value="80mm"]', '80mm (Babbar na’urar POS ta tebur)', '80mm (Standard desktop POS printer)'],
+    ['#settingPaperWidth option[value="a4"]', 'A4 / Na’urar buga takarda ta ofis', 'A4 / Standard office printer'],
+    ['#adminSettingsTitle', 'Bayanan Shago da Tsaro', 'Store details and security'],
+    ['#appModeConfigForm h3', 'Saitunan yanayin kasuwanci', 'Business settings'],
+    ['#adminPinForm h3', 'Sauya Lambar Sirri ta Admin', 'Change Admin PIN'],
+    ['#pageTitle', 'Shagonka, cikin tsari.', 'Your shop, in order.'],
+    ['#pageSubtitle', 'Manhajar Sari da Sayarwa (Wholesale & Retail)', 'Wholesale & retail point of sale'],
+    ['#openAdminSettings', '⚙️ Saituna (Settings)', '⚙️ Settings'],
+    ['#roleSwitch', 'Canza mai amfani', 'Switch user'],
+    ['.sidebar-label', 'TAKAITACCEN RANA', 'TODAY SUMMARY'],
+    ['#statTotalSalesCard small', 'Jimillar tallace-tallace', 'Total sales'],
+    ['#statCashCard small', 'Kuɗi hannun da aka karɓa', 'Cash received'],
+    ['#statBankCard small', 'Kuɗin banki da aka karɓa', 'Bank / transfer received'],
+    ['#statDebtCard small', 'Bashi mai jiran biya', 'Outstanding debt'],
+    ['#statCashCard .stat-caption', 'Kuɗi hannun da aka karɓa yau', 'Cash received today'],
+    ['#statBankCard .stat-caption', 'Transfer / POS', 'Transfer / POS'],
+    ['#statTotalSalesCard .stat-caption', 'Jimillar tallace-tallace yau', 'Gross sales today'],
+    ['#statDebtCard .stat-caption', 'Ragowar bashi', 'Outstanding balance'],
+    ['#statReceiptsCard small', 'Rasitin da aka fitar', 'Receipts issued'],
+    ['#statProfitCard small', 'Ribar Yau', 'Net profit today'],
+    ['#statProfitCard .stat-caption', 'Ana lissafi daga farashin sari', 'Calculated from product costs'],
+    ['#openHistory strong', 'Duba tarihin rasiti', 'Receipt history'],
+    ['#openHistory small', 'Rasitin baya', 'Archived receipts'],
+    ['.payment-option input[value=cash] + .payment-radio + span strong', 'Kuɗi Hannu', 'Cash'],
+    ['.payment-option input[value=cash] + .payment-radio + span small', 'Biyan kuɗi da hannu', 'Cash payment'],
+    ['.payment-option input[value=transfer] + .payment-radio + span strong', 'Transfer / POS', 'Transfer / POS'],
+    ['.payment-option input[value=transfer] + .payment-radio + span small', 'Kuɗin banki', 'Bank payment'],
+    ['.payment-option input[value=debt] + .payment-radio + span strong', 'Saka a Bashi', 'Credit / Debt'],
+    ['.payment-option input[value=debt] + .payment-radio + span small', 'Bashi', 'Credit sale'],
+    ['#tab-pos', 'Wurin Siyarwa', 'POS counter'],
+    ['#tab-inventory', 'Ma’ajin Kaya', 'Inventory'],
+    ['#tab-credit', 'Littafin Bashi', 'Debt book'],
+    ['#panel-pos .section-heading h2', 'Wurin Siyarwa', 'POS counter'],
+    ['#panel-pos .section-kicker', 'SAYARWA', 'SALES'],
+    ['#panel-pos .section-heading p', 'Shigar da kaya, saita rangwame, sannan ka fitar da rasiti.', 'Add items, set discounts, then issue a receipt.'],
+    ['#entryTitle', 'Ƙara kaya a rasiti', 'Add item to sale'],
+    ['#panel-pos .pos-entry .card-heading p', 'Ƙara kaya zuwa wannan ciniki', 'Add an item to this transaction'],
+    ['#productBarcodeLookup', 'Na’urar karanta barcode', 'Barcode scanner'],
+    ['#productSearch', 'Neman kaya', 'Search products'],
+    ['#panel-pos .field-row .field:first-child', 'Adadi', 'Quantity'],
+    ['#panel-pos .field-row .field:last-child', 'Farashin guda', 'Unit price'],
+    ['#panel-pos .add-button', 'Saka a Cikin Rasiti', 'Add to receipt'],
+    ['#manifestTitle', 'Jerin ciniki', 'Current sale'],
+    ['#clearCart', 'Goge duka', 'Clear all'],
+    ['#emptyCart strong', 'Rasiti babu komai', 'Cart is empty'],
+    ['#emptyCart p', 'Zaɓi kaya daga ma’ajinka domin fara ciniki.', 'Select a product from inventory to start a sale.'],
+    ['.total-line:nth-child(1) span', 'Jimillar farko', 'Gross subtotal'],
+    ['.total-line:nth-child(1) small', 'Kafin rangwame', 'Before discounts'],
+    ['.total-line:nth-child(2) span', 'Rangwame duka', 'Total discount'],
+    ['.total-line:nth-child(2) small', 'Dukkan rangwame', 'All discounts'],
+    ['.grand-total span', 'Abin biya', 'Total due'],
+    ['.grand-total small', 'Jimillar biya', 'Final amount'],
+    ['#panel-pos .payment-section .field-title', 'YADDA ZA A BIYA', 'PAYMENT TYPE'],
+    ['#checkoutForm + .checkout-button', 'Ajiye Ciniki & Fitar da Rasiti', 'Save sale & issue receipt'],
+    ['#panel-inventory .section-heading h2', 'Ma’ajin Kaya', 'Inventory'],
+    ['#panel-inventory .section-kicker', 'KAYAN SHAGO', 'INVENTORY'],
+    ['#panel-inventory .section-heading p', 'Rijistar kayayyaki da farashinsu domin amfani da su a POS.', 'Manage products and prices for use at the POS.'],
+    ['#inventoryForm label input#newProductName', 'Sunan kaya', 'Product name'],
+    ['#inventoryForm label input#newProductBarcode', 'Barcode', 'Barcode'],
+    ['#inventoryForm label input#newProductPrice', 'Farashin sayarwa', 'Sale price'],
+    ['#inventoryForm label input#newProductCost', 'Farashin sari', 'Cost price'],
+    ['#inventoryForm button[type=submit]', 'Ajiye a Ma’aji', 'Save to inventory'],
+    ['#panel-credit .section-heading h2', 'Littafin Bashi', 'Debt book'],
+    ['#panel-credit .section-kicker', 'BINCIKEN BASHI', 'DEBT ACCOUNTS'],
+    ['#panel-credit .section-heading p', 'Bi sawun bashin kwastomomi da ragowar kuɗin da ake bi.', 'Track customer debts and outstanding balances.'],
+    ['#receiptHeading', 'Duba rasiti', 'Receipt preview'],
+    ['#closeReceiptDialog', 'Rufe', 'Close'],
+    ['#rPaidRow span', 'Kuɗin da aka biya', 'Paid'],
+    ['#rBalanceRow span', 'Ragowar bashi', 'Balance due'],
+    ['#backupBannerExport', 'Fitar da ajiyar', 'Export backup'],
+    ['#btnPrint', 'Buga Rasiti', 'Print receipt'],
+    ['#btnExport', 'Fitar Da Rasiti (Hoto)', 'Export receipt image'],
+    ['#btnShareWhatsApp', 'Tura a WhatsApp (Share image)', 'Share image to WhatsApp'],
+    ['#btnWhatsAppText', 'Aika rubutu ta WhatsApp', 'Send text via WhatsApp'],
+    ['#openCartReceipt', 'Duba rasiti 🧾', 'View receipt 🧾']
+  ];
+  const UI_ATTRIBUTES = [
+    ['#productSearch', 'placeholder', 'Rubuta sunan kaya...', 'Type a product name...'],
+    ['#productBarcodeLookup', 'placeholder', 'Duba barcode...', 'Scan barcode...'],
+    ['#itemPrice', 'placeholder', '0.00', '0.00'],
+    ['#itemDiscount', 'placeholder', '0.00', '0.00'],
+    ['#newProductStock', 'placeholder', 'Ba a ƙayyade ba', 'Not set'],
+    ['#newProductName', 'placeholder', 'Misali: Shinkafa 50kg', 'For example: 50kg rice'],
+    ['#newProductPrice', 'placeholder', '0.00', '0.00'],
+    ['#newProductBarcode', 'placeholder', 'Shigar da barcode', 'Enter barcode'],
+    ['#newProductAlert', 'placeholder', 'Ba dole ba', 'Optional'],
+    ['#debtorName', 'placeholder', 'Misali: Musa Abdullahi', 'For example: Musa Abdullahi'],
+    ['#debtorPhone', 'placeholder', '080...', '080...'],
+    ['#cashDeposit', 'placeholder', '0.00', '0.00'],
+    ['#sidebarToggle', 'aria-label', 'Canza menu na gefe', 'Toggle sidebar']
+  ];
+  function applyLanguage(language) {
+    const index = language === 'en' ? 2 : 1;
+    UI_COPY.forEach(([selector, hausa, english]) => {
+      const selected = document.querySelector(selector);
+      if (!selected) return;
+      const element = selected instanceof HTMLInputElement || selected instanceof HTMLSelectElement ? selected.closest('label') : selected;
+      if (!element) return;
+      const value = index === 2 ? english : hausa;
+      if (element.matches('.payment-section .field-title')) {
+        element.textContent = value;
+      } else if (element.children.length) {
+        const textNode = Array.from(element.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+        if (textNode) textNode.textContent = ` ${value} `;
+      } else element.textContent = value;
+    });
+    UI_ATTRIBUTES.forEach(([selector, attribute, hausa, english]) => {
+      const element = document.querySelector(selector);
+      if (element) element.setAttribute(attribute, language === 'en' ? english : hausa);
+    });
+    ui.roleBadge.textContent = isAdmin() ? 'Admin' : (language === 'en' ? 'Sales Boy' : 'Mai sayarwa');
+    if (!isAdmin()) ui.pageSubtitle.textContent = language === 'en' ? `Sales today: ${state.stats.receipts} · POS counter` : `Ciniki yau: ${state.stats.receipts} · POS Counter`;
+    document.documentElement.lang = language;
+    document.body.dataset.language = language;
+    const ariaCopy = language === 'en'
+      ? [['.tab-nav', 'Business sections'], ['.sidebar-nav', 'Main navigation'], ['#appSidebar', 'Store overview'], ['#mobileCartBar', 'Items in cart']]
+      : [['.tab-nav', 'Sassan tsarin kasuwanci'], ['.sidebar-nav', 'Babban menu'], ['#appSidebar', 'Bayanin shago'], ['#mobileCartBar', 'Kayan da ke cikin rasiti']];
+    ariaCopy.forEach(([selector, label]) => document.querySelector(selector)?.setAttribute('aria-label', label));
+    document.querySelectorAll('.sidebar-nav-button[data-view]').forEach((button) => {
+      const label = button.querySelector('.sidebar-nav-label')?.textContent || '';
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    });
+  }
+  const translate = (ha, en) => (localStorage.getItem(LANGUAGE_KEY) === 'en' ? en : ha);
   function productWarnings(product) {
     const warnings = [];
     if (product.stockQuantity !== null && product.stockQuantity !== undefined) {
       const quantity = Number(product.stockQuantity);
-      if (quantity === 0) warnings.push({ kind: 'out-of-stock', text: "🚫 Kaya sun ƙare a ma'aji (Out of Stock)" });
+      if (quantity === 0) warnings.push({ kind: 'out-of-stock', text: translate('🚫 Kaya sun ƙare a ma’aji', '🚫 Out of stock') });
       else if (product.lowStockAlert !== null && product.lowStockAlert !== undefined && quantity <= Number(product.lowStockAlert)) {
-        warnings.push({ kind: 'stock-low', text: '⚠️ Kaya sun kusa ƙarewa (Low Stock)' });
+        warnings.push({ kind: 'stock-low', text: translate('⚠️ Kaya sun kusa ƙarewa', '⚠️ Low stock') });
       }
     }
     if (product.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(product.expiryDate)) {
@@ -201,8 +591,8 @@
       const expiry = new Date(year, month - 1, day);
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const threshold = new Date(today); threshold.setDate(threshold.getDate() + 30);
-      if (expiry < today) warnings.push({ kind: 'expired', text: '☣️ Ya lalace / Ya wuce wa’adi (Expired)' });
-      else if (expiry <= threshold) warnings.push({ kind: 'expiring', text: '⏳ Zai lalace nan ba da daɗewa ba (Expiring Soon)' });
+      if (expiry < today) warnings.push({ kind: 'expired', text: translate('☣️ Ya lalace / ya wuce wa’adi', '☣️ Expired') });
+      else if (expiry <= threshold) warnings.push({ kind: 'expiring', text: translate('⏳ Zai lalace nan ba da daɗewa ba', '⏳ Expiring soon') });
     }
     return warnings;
   }
@@ -228,7 +618,7 @@
   hours = hours % 12;
   hours = hours ? hours : 12; // Idan karfe 0 (tsakar dare) ne, ya zama 12
 
-  return `RANAR: ${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} // LOKACI: ${pad(hours)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${ampm}`;
+  return `${translate('RANAR', 'DATE')}: ${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} // ${translate('LOKACI', 'TIME')}: ${pad(hours)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${ampm}`;
 };
 
   function receiptNumberFromId(id) {
@@ -318,11 +708,8 @@
     catch (error) { console.error('Stored admin recovery record is invalid.', error); return false; }
   }
   async function verifyAdminPin(pin) {
-    let storedRecord = localStorage.getItem(ADMIN_PIN_KEY);
-    if (!storedRecord) {
-      storedRecord = await createAdminPinRecord('1234');
-      localStorage.setItem(ADMIN_PIN_KEY, storedRecord);
-    }
+    const storedRecord = localStorage.getItem(ADMIN_PIN_KEY);
+    if (!storedRecord) return false;
     let record;
     try { record = JSON.parse(storedRecord); }
     catch (error) { console.error('Stored admin PIN record is invalid.', error); return false; }
@@ -336,10 +723,72 @@
     if (!node) { node = document.createElement('div'); node.id = 'appToast'; node.className = 'app-toast'; node.setAttribute('role', 'status'); document.body.appendChild(node); }
     node.textContent = message; node.dataset.kind = kind; node.classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.remove('visible'), 3000);
   }
+  function confirmHighImpact(title, message, confirmLabel = 'Tabbatar / Confirm') {
+    byId('actionConfirmTitle').textContent = title;
+    byId('actionConfirmMessage').textContent = message;
+    byId('actionConfirmAccept').textContent = confirmLabel;
+    return new Promise((resolve) => {
+      const finish = (confirmed) => {
+        actionConfirm.removeEventListener('click', onDialogClick);
+        byId('actionConfirmAccept').removeEventListener('click', onAccept);
+        byId('actionConfirmCancel').removeEventListener('click', onCancel);
+        actionConfirm.removeEventListener('cancel', onNativeCancel);
+        if (actionConfirm.open) actionConfirm.close();
+        resolve(confirmed);
+      };
+      const onAccept = () => finish(true);
+      const onCancel = () => finish(false);
+      const onNativeCancel = (event) => { event.preventDefault(); finish(false); };
+      const onDialogClick = (event) => { if (event.target === actionConfirm) finish(false); };
+      byId('actionConfirmAccept').addEventListener('click', onAccept);
+      byId('actionConfirmCancel').addEventListener('click', onCancel);
+      actionConfirm.addEventListener('cancel', onNativeCancel);
+      actionConfirm.addEventListener('click', onDialogClick);
+      actionConfirm.showModal();
+    });
+  }
+  function requestVoidReason() {
+    const form = byId('voidReasonForm');
+    const select = byId('voidReasonSelect');
+    const details = byId('voidReasonDetails');
+    const error = byId('voidReasonError');
+    select.value = '';
+    details.value = '';
+    error.hidden = true;
+    return new Promise((resolve) => {
+      const finish = (reason) => {
+        form.removeEventListener('submit', onSubmit);
+        byId('voidReasonCancel').removeEventListener('click', onCancel);
+        voidReasonDialog.removeEventListener('cancel', onNativeCancel);
+        if (voidReasonDialog.open) voidReasonDialog.close();
+        resolve(reason);
+      };
+      const onSubmit = (event) => {
+        event.preventDefault();
+        const selected = select.value ? select.selectedOptions[0].textContent : '';
+        const note = details.value.trim();
+        const reason = selected && selected !== 'other' ? `${selected}${note ? ` — ${note}` : ''}` : note;
+        if (!reason) {
+          error.textContent = translate('Zaɓi ko shigar da dalilin soke rasiti.', 'Select or enter a reason for voiding this receipt.');
+          error.hidden = false;
+          return;
+        }
+        finish(reason);
+      };
+      const onCancel = () => finish(null);
+      const onNativeCancel = (event) => { event.preventDefault(); finish(null); };
+      form.addEventListener('submit', onSubmit);
+      byId('voidReasonCancel').addEventListener('click', onCancel);
+      voidReasonDialog.addEventListener('cancel', onNativeCancel);
+      voidReasonDialog.showModal();
+    });
+  }
   let failedAdminPinAttempts = 0;
   let isRecoveryView = false;
   let pendingAdminRecoveryCode = null;
   let pendingAdminRecoveryRecord = null;
+  let firstRunPinRecord = null;
+  let firstRunRecoveryRecord = null;
   let recoveryCodeCopied = false;
   function showAdminPinFeedback(message, kind = 'error') {
     ui.adminLoginFeedback.textContent = message;
@@ -380,8 +829,9 @@
   }
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ inventory: state.inventory, products: state.inventory, items: state.items, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, settings: state.settings, nextInvoiceNumber: state.nextInvoiceNumber, lastReceiptNumber: state.lastReceiptNumber, activeTab: state.activeTab }));
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+      const savedState = encodeFinancialMetrics({ inventory: state.inventory, products: state.inventory, items: state.trainingMode ? (state.trainingSavedItems || []) : state.items, credits: state.credits, transactions: state.transactions, history: state.history, stats: state.stats, settings: state.settings, nextInvoiceNumber: state.nextInvoiceNumber, lastReceiptNumber: state.lastReceiptNumber, activeTab: state.activeTab });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(encodeFinancialMetrics(state.history)));
       return true;
     }
     catch (error) { console.warn('Local persistence failed.', error); toast('Ba a iya ajiye bayanai a wannan browser ba.', 'error'); return false; }
@@ -403,25 +853,135 @@
     }
   }
   function maybeShowBackupReminder(returningToSummary = false) {
+    renderBackupReminderBanner();
+    if (!returningToSummary) return;
     if (ui.backupReminder.open) return;
-    const receiptsToday = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey()).length;
-    if (!returningToSummary && (receiptsToday === 0 || receiptsToday % 5 !== 0)) return;
     try {
-      const lastExportAt = Number(localStorage.getItem(BACKUP_EXPORT_TIMESTAMP_KEY));
-      if (Number.isFinite(lastExportAt) && lastExportAt > 0 && Date.now() - lastExportAt < 4 * 60 * 60 * 1000) return;
+      const lastExportAt = Number(localStorage.getItem(BACKUP_EXPORT_TIMESTAMP_KEY) || installMetadata.installedAt);
+      if (Number.isFinite(lastExportAt) && lastExportAt > 0 && Date.now() - lastExportAt < 3 * 24 * 60 * 60 * 1000) return;
     } catch (error) {
       console.error('The last backup export time could not be checked.', error);
       toast('Ba a iya tantance lokacin ajiyar bayanai ta baya ba.', 'error');
       return;
     }
-    ui.backupReminder.showModal();
-    ui.backupReminderExport.focus();
+  }
+  function renderBackupReminderBanner() {
+    try {
+      const lastBackupAt = Number(localStorage.getItem(BACKUP_EXPORT_TIMESTAMP_KEY) || installMetadata.installedAt);
+      backupBanner.hidden = !isAdmin() || !Number.isFinite(lastBackupAt) || Date.now() - lastBackupAt < 3 * 24 * 60 * 60 * 1000;
+    } catch (error) {
+      console.error('Backup reminder status could not be read.', error);
+      backupBanner.hidden = !isAdmin();
+    }
+  }
+  let driveTokenClient = null;
+  let driveAccessToken = '';
+  let driveTokenExpiresAt = 0;
+  let driveBackupTimer = 0;
+  async function connectGoogleDrive() {
+    if (!requireAdmin()) return;
+    const clientId = byId('driveClientId').value.trim();
+    if (!clientId) { byId('driveBackupStatus').textContent = 'Enter your Google OAuth Client ID first.'; return; }
+    try { localStorage.setItem('hefz_drive_client_id', clientId); }
+    catch (error) {
+      console.error('Google Drive client ID could not be stored.', error);
+      byId('driveBackupStatus').textContent = 'Could not save the OAuth Client ID in this browser.';
+      return;
+    }
+    try {
+      if (!window.google?.accounts?.oauth2) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Google Identity Services could not be loaded.'));
+          document.head.appendChild(script);
+        });
+      }
+      driveTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: async (response) => {
+          if (response.error || !response.access_token) {
+            byId('driveBackupStatus').textContent = `Google authorization failed: ${response.error || 'no access token'}`;
+            return;
+          }
+          driveAccessToken = response.access_token;
+          driveTokenExpiresAt = Date.now() + number(response.expires_in) * 1000;
+          byId('driveBackupStatus').textContent = 'Google Drive connected. Uploading the latest backup…';
+          try { await uploadDriveBackup(); }
+          catch (error) {
+            console.error('Google Drive backup upload failed.', error);
+            byId('driveBackupStatus').textContent = `Drive backup failed: ${error.message}`;
+          }
+        }
+      });
+      driveTokenClient.requestAccessToken({ prompt: 'consent' });
+    } catch (error) {
+      console.error('Google Drive authorization setup failed.', error);
+      byId('driveBackupStatus').textContent = `Could not connect Google Drive: ${error.message}`;
+    }
+  }
+  async function driveRequest(url, options = {}) {
+    if (!driveAccessToken || Date.now() >= driveTokenExpiresAt) throw new Error('Google Drive authorization expired. Connect Drive again.');
+    const response = await fetch(url, { ...options, headers: { Authorization: `Bearer ${driveAccessToken}`, ...(options.headers || {}) } });
+    if (!response.ok) throw new Error(`Drive API returned ${response.status}: ${await response.text()}`);
+    return response.status === 204 ? null : response.json();
+  }
+  async function uploadDriveBackup() {
+    if (!navigator.onLine) { byId('driveBackupStatus').textContent = 'Offline. Backup queued until the connection returns.'; return; }
+    let folderQuery = "name='HEFZTECH POS Backups' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+    let folders = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(folderQuery)}&fields=files(id,name)&spaces=drive`);
+    let folderId = folders.files?.[0]?.id;
+    if (!folderId) {
+      const folder = await driveRequest('https://www.googleapis.com/drive/v3/files?fields=id', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'HEFZTECH POS Backups', mimeType: 'application/vnd.google-apps.folder' })
+      });
+      folderId = folder.id;
+    }
+    const fileName = `hefztech_backup_${localDayKey()}.json`;
+    const fileQuery = `name='${fileName}' and '${folderId}' in parents and trashed=false`;
+    const matches = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(fileQuery)}&fields=files(id,name)&spaces=drive`);
+    const backup = {
+      application: 'HEFZ|TECH Retail', schemaVersion: 3, exportedAt: new Date().toISOString(),
+      inventory: state.inventory, transactions: state.transactions, credits: state.credits,
+      history: state.history, items: state.items, stats: state.stats, settings: state.settings,
+      nextInvoiceNumber: state.nextInvoiceNumber, lastReceiptId: state.lastReceiptNumber,
+      adminPinRecord: JSON.parse(localStorage.getItem(ADMIN_PIN_KEY) || 'null')
+    };
+    const json = JSON.stringify(backup, null, 2);
+    if (matches.files?.length) {
+      await driveRequest(`https://www.googleapis.com/upload/drive/v3/files/${matches.files[0].id}?uploadType=media`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json
+      });
+    } else {
+      const boundary = `hefz_${Date.now()}`;
+      const metadata = JSON.stringify({ name: fileName, parents: [folderId], mimeType: 'application/json' });
+      await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body: `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${boundary}--`
+      });
+    }
+    localStorage.setItem(BACKUP_EXPORT_TIMESTAMP_KEY, String(Date.now()));
+    renderBackupReminderBanner();
+    byId('driveBackupStatus').textContent = `Backup saved to Google Drive at ${new Date().toLocaleTimeString()}.`;
+  }
+  function queueDriveBackup() {
+    if (!driveAccessToken || !navigator.onLine) return;
+    clearTimeout(driveBackupTimer);
+    driveBackupTimer = window.setTimeout(() => {
+      uploadDriveBackup().catch((error) => {
+        console.error('Automatic Google Drive backup failed.', error);
+        byId('driveBackupStatus').textContent = `Automatic backup failed: ${error.message}`;
+      });
+    }, 700);
   }
   function load() {
     try {
-      const storedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null');
+      const storedHistory = decodeFinancialMetrics(JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null'));
       if (Array.isArray(storedHistory)) state.history = storedHistory;
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      const saved = decodeFinancialMetrics(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
       if (saved && typeof saved === 'object') {
         state.inventory = Array.isArray(saved.inventory) ? saved.inventory : (Array.isArray(saved.products) ? saved.products : []);
         state.items = Array.isArray(saved.items) ? saved.items : (Array.isArray(saved.cart) ? saved.cart : []);
@@ -436,12 +996,21 @@
             paperWidth: Object.prototype.hasOwnProperty.call(RECEIPT_PAPER_WIDTHS, saved.settings.paperWidth) ? saved.settings.paperWidth : state.settings.paperWidth
           };
         }
-        if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, receipts: 0, dayKey: localDayKey() };
+        if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, bankRevenue: 0, receipts: 0, dayKey: localDayKey() };
         if (!Array.isArray(storedHistory)) state.history = Array.isArray(saved.history) ? saved.history : [];
         if (!Array.isArray(state.history)) state.history = [];
         if (state.history.length === 0 && state.transactions.length) {
-          state.history = state.transactions.map((transaction) => ({ id: `#${transaction.id}`, timestamp: transaction.createdAt, formattedDate: transaction.formattedDate || dateTimeLabel(transaction.createdAt), payment: transaction.payment, customer: transaction.customer, items: transaction.items, gross: transaction.gross, discount: transaction.discount, net: transaction.net }));
+          state.history = state.transactions.map((transaction) => ({ id: `#${transaction.id}`, timestamp: transaction.createdAt, formattedDate: transaction.formattedDate || dateTimeLabel(transaction.createdAt), payment: transaction.payment, paidAmount: transaction.paidAmount, balanceDue: transaction.balanceDue, customer: transaction.customer, items: transaction.items, gross: transaction.gross, discount: transaction.discount, net: transaction.net, status: transaction.status, voidReason: transaction.voidReason, voidedAt: transaction.voidedAt, voidedBy: transaction.voidedBy }));
         }
+        state.history.forEach((entry) => {
+          const transaction = state.transactions.find((candidate) => `#${String(candidate.id).replace(/^#/, '')}` === entry.id);
+          if (transaction?.status === 'voided') {
+            entry.status = 'voided';
+            entry.voidReason = transaction.voidReason;
+            entry.voidedAt = transaction.voidedAt;
+            entry.voidedBy = transaction.voidedBy;
+          }
+        });
         state.activeTab = 'pos';
       }
       syncInvoiceCounter();
@@ -495,14 +1064,33 @@
     const paidAmount = live ? (method === 'debt' ? number(ui.cashDeposit.value) : sums.net) : number(state.receipt.paidAmount ?? sums.paidAmount ?? (method === 'debt' ? 0 : sums.net));
     const balanceDue = live ? (method === 'debt' ? Math.max(0, sums.net - paidAmount) : 0) : number(state.receipt.balanceDue ?? sums.balanceDue ?? (method === 'debt' ? Math.max(0, sums.net - paidAmount) : 0));
     const customer = live ? (method === 'debt' ? { name: ui.debtorName.value.trim(), phone: ui.debtorPhone.value.trim() } : null) : state.receipt.customer;
+    const receiptTransaction = findTransaction(state.receipt.id);
+    const status = receiptTransaction?.status || state.receipt.status || 'active';
+    const isSample = live ? state.trainingMode : Boolean(state.receipt.sample);
+    const isVoided = status === 'voided';
     ui.receiptId.textContent = live ? '#DRAFT' : state.receipt.id;
     ui.receiptDate.textContent = live ? receiptTimestamp() : (state.receipt.formattedDate || dateTimeLabel(state.receipt.date));
+    const statusText = isSample
+      ? 'SAMPLE / GWAJI'
+      : isVoided
+        ? `${translate('AN SOKE / VOIDED', 'VOIDED / AN SOKE')} · ${state.receipt.voidReason || receiptTransaction?.voidReason || ''} · ${state.receipt.voidedAt || receiptTransaction?.voidedAt || ''}`
+        : '';
+    receiptStatus.textContent = statusText;
+    receiptStatus.hidden = !statusText;
+    receiptStatus.classList.toggle('is-voided', isVoided);
+    receiptStatus.classList.toggle('is-sample', isSample);
+    const canVoid = !isSample && !isVoided && !live && canVoidReceipt(state.receipt);
+    voidButton.hidden = !canVoid;
+    ui.receiptContainer.classList.toggle('receipt-voided', isVoided);
+    ui.receiptContainer.classList.toggle('receipt-sample', isSample);
     ui.receiptLines.innerHTML = items.length ? items.map((item) => `<div class="receipt-item"><div class="receipt-item-details"><strong class="receipt-item-label">${escapeHtml(item.name)} (${item.qty} x ${money.format(item.price)})</strong>${item.discount > 0 ? `<small class="receipt-item-discount">−${money.format(item.discount)}</small>` : ''}</div><strong class="receipt-item-total">${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></div>`).join('') : '<p class="receipt-empty">Abubuwan rasiti za su bayyana a nan.</p>';
     ui.rSubtotal.textContent = money.format(sums.gross); ui.rDiscount.textContent = `−${money.format(sums.discount)}`; ui.rTotal.textContent = money.format(sums.net);
     ui.rPaid.textContent = money.format(paidAmount); ui.rBalance.textContent = money.format(balanceDue);
     ui.rPaidRow.hidden = method !== 'debt'; ui.rBalanceRow.hidden = method !== 'debt';
-    ui.receiptPayment.textContent = method === 'debt' ? 'CREDIT / BASHI' : 'CASH / KUDI HANNU';
-    if (customer?.name) { ui.receiptCustomer.hidden = false; ui.receiptCustomer.textContent = `CUSTOMER: ${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`; }
+    ui.receiptPayment.textContent = method === 'debt'
+      ? translate('BASHI', 'CREDIT / DEBT')
+      : method === 'transfer' ? translate('KUƊIN BANKI / POS', 'TRANSFER / POS') : translate('KUƊI HANNU', 'CASH');
+    if (customer?.name) { ui.receiptCustomer.hidden = false; ui.receiptCustomer.textContent = `${translate('KWASTOMA', 'CUSTOMER')}: ${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`; }
     else { ui.receiptCustomer.hidden = true; ui.receiptCustomer.textContent = ''; }
   }
   function updateAura(amount = totals().net) {
@@ -513,7 +1101,7 @@
   function renderMobileCartBar(sums = totals()) {
     const count = state.items.reduce((total, item) => total + item.qty, 0);
     ui.mobileCartBar.hidden = count === 0;
-    ui.mobileCartCount.textContent = `${count} kaya a rasiti`;
+    ui.mobileCartCount.textContent = translate(`${count} kaya a rasiti`, `${count} items in cart`);
     ui.mobileCartTotal.textContent = money.format(sums.net);
     document.body.classList.toggle('has-cart-bar', count > 0);
   }
@@ -524,9 +1112,10 @@
   }
   function renderCart() {
     const sums = totals();
-    ui.invoiceItems.innerHTML = state.items.map((item, index) => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${money.format(item.price)} / guda</small></td><td>${item.qty}</td><td class="discount-cell">${item.discount ? `−${money.format(item.discount)}` : '—'}</td><td><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></td><td><button class="icon-button remove-line" type="button" data-index="${index}" aria-label="Cire ${escapeHtml(item.name)} daga rasiti">×</button></td></tr>`).join('');
+    ui.invoiceItems.innerHTML = state.items.map((item, index) => `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${money.format(item.price)} / ${translate('guda', 'unit')}</small></td><td><div class="cart-quantity"><button class="button button-small quantity-minus" type="button" data-index="${index}" aria-label="${translate('Rage adadin', 'Decrease quantity')} ${escapeHtml(item.name)}" ${item.qty <= 1 ? 'disabled' : ''}>−</button><strong>${item.qty}</strong><button class="button button-small quantity-plus" type="button" data-index="${index}" aria-label="${translate('Ƙara adadin', 'Increase quantity')} ${escapeHtml(item.name)}">+</button></div></td><td class="discount-cell">${item.discount ? `−${money.format(item.discount)}` : '—'}</td><td><strong>${money.format(Math.max(0, item.qty * item.price - item.discount))}</strong></td><td><button class="icon-button remove-line" type="button" data-index="${index}" aria-label="${translate('Cire', 'Remove')} ${escapeHtml(item.name)} ${translate('daga rasiti', 'from cart')}">×</button></td></tr>`).join('');
     ui.emptyCart.hidden = state.items.length > 0; ui.clearCart.disabled = state.items.length === 0;
-    const count = state.items.reduce((sum, item) => sum + item.qty, 0); ui.cartCount.textContent = count ? `${count} abu a cikin rasiti` : 'Babu kaya tukuna';
+    const count = state.items.reduce((sum, item) => sum + item.qty, 0);
+    ui.cartCount.textContent = count ? translate(`${count} abu a cikin rasiti`, `${count} items in cart`) : translate('Babu kaya tukuna', 'No items yet');
     ui.calcSubtotal.textContent = money.format(sums.gross); ui.calcDiscount.textContent = `−${money.format(sums.discount)}`; ui.calcTotal.textContent = money.format(sums.net);
     updateAura(sums.net); renderReceipt(); renderMobileCartBar(sums);
   }
@@ -537,35 +1126,64 @@
     }).join('');
     ui.inventoryRows.innerHTML = state.inventory.map((product) => {
       const warnings = visibleProductWarnings(product).map((warning) => `<span class="alert-badge ${warning.kind}">${warning.text}</span>`).join(' ');
-      const stock = product.stockQuantity === null || product.stockQuantity === undefined ? 'Ba a ƙayyade ba' : escapeHtml(product.stockQuantity);
+      const stock = product.stockQuantity === null || product.stockQuantity === undefined ? translate('Ba a ƙayyade ba', 'Not set') : escapeHtml(product.stockQuantity);
       const cost = Number.isFinite(product.costPrice) ? money.format(product.costPrice) : '—';
-      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td><td data-admin-only>${cost}</td><td>${stock}</td><td data-app-config="enableExpiry">${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">Gyara adadi</button> <button class="button button-small adjust-cost" data-admin-only type="button" data-id="${escapeHtml(product.id)}">Gyara farashin sari</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="Goge ${escapeHtml(product.name)}">×</button></td></tr>`;
+      const adminCells = isAdmin() ? `<td>${cost}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara adadi', 'Adjust stock')}</button> <button class="button button-small adjust-cost" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara farashin sari', 'Adjust cost price')}</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="${translate('Goge', 'Delete')} ${escapeHtml(product.name)}">×</button></td>` : '';
+      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${product.barcode ? `<small>Barcode: ${escapeHtml(product.barcode)}</small>` : ''}${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td>${adminCells}<td>${stock}</td><td data-app-config="enableExpiry">${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td></tr>`;
     }).join('');
     ui.emptyInventory.hidden = state.inventory.length > 0; ui.inventoryCount.textContent = state.inventory.length; ui.inventoryTotal.textContent = state.inventory.length;
     renderProductAlerts();
   }
+  const detachedAdminNodes = [];
+  function setAdminDomVisible(visible) {
+    if (visible) {
+      detachedAdminNodes.splice(0).reverse().forEach(({ node, parent, nextSibling }) => {
+        if (nextSibling?.parentNode === parent) parent.insertBefore(node, nextSibling);
+        else parent.appendChild(node);
+      });
+      return;
+    }
+    const adminNodes = Array.from(document.querySelectorAll('[data-admin-only]'))
+      .filter((node) => !node.parentElement?.closest('[data-admin-only]'));
+    adminNodes.forEach((node) => {
+      if (!node.parentNode) return;
+      detachedAdminNodes.push({ node, parent: node.parentNode, nextSibling: node.nextSibling });
+      node.remove();
+    });
+  }
   function applyRole() {
     const admin = isAdmin();
+    if (admin && state.trainingMode) {
+      state.items = state.trainingSavedItems || [];
+      state.trainingSavedItems = null;
+      state.trainingMode = false;
+    }
     if (!admin && ui.profitDialog.open) ui.profitDialog.close();
+    setAdminDomVisible(admin);
+    salesArchiveButton.hidden = admin;
+    trainingButton.hidden = admin;
+    trainingButton.setAttribute('aria-pressed', String(state.trainingMode));
+    trainingButton.classList.toggle('is-active', state.trainingMode);
+    trainingBanner.hidden = !state.trainingMode;
     ui.roleBadge.textContent = admin ? 'Admin' : 'Sales Boy';
     document.body.classList.toggle('sales-mode', !admin);
     ui.pageTitle.textContent = admin ? 'Shagonka, cikin tsari.' : '⚡ Wurin Siyarwa';
     ui.pageSubtitle.textContent = admin
       ? 'Manhajar Sari da Sayarwa (Wholesale & Retail)'
       : `Ciniki yau: ${state.stats.receipts} · POS Counter`;
-    document.querySelectorAll('[data-admin-only]').forEach((element) => { element.hidden = !admin; });
     ui.price.readOnly = !admin;
     ui.discount.closest('.field').hidden = !admin;
     if (!admin) ui.discount.value = '0';
     if (!admin && state.activeTab !== 'pos') state.activeTab = 'pos';
   }
   function renderCredits() {
-    ui.creditRows.innerHTML = state.credits.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map((credit) => {
+    const activeCredits = state.credits.filter((credit) => !credit.voided);
+    ui.creditRows.innerHTML = activeCredits.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map((credit) => {
       const balance = Math.max(0, credit.amount - credit.paid); const settled = balance <= 0;
-      return `<tr><td><strong>${escapeHtml(credit.name)}</strong></td><td>${escapeHtml(credit.phone || '—')}</td><td><strong>${escapeHtml(credit.receiptId)}</strong><small>${dateTimeLabel(credit.createdAt)}</small></td><td>${money.format(credit.amount)}</td><td>${money.format(credit.paid)}</td><td class="${settled ? 'paid-cell' : 'debt-cell'}"><strong>${money.format(balance)}</strong></td><td><span class="debt-status ${settled ? 'settled' : ''}">${settled ? 'An biya' : 'Akwai bashi'}</span></td><td>${settled ? '—' : `<button class="button button-small mark-paid" type="button" data-id="${escapeHtml(credit.id)}">An biya</button>`}</td></tr>`;
+      return `<tr><td><strong>${escapeHtml(credit.name)}</strong></td><td>${escapeHtml(credit.phone || '—')}</td><td><strong>${escapeHtml(credit.receiptId)}</strong><small>${dateTimeLabel(credit.createdAt)}</small></td><td>${money.format(credit.amount)}</td><td>${money.format(credit.paid)}</td><td class="${settled ? 'paid-cell' : 'debt-cell'}"><strong>${money.format(balance)}</strong></td><td><span class="debt-status ${settled ? 'settled' : ''}">${settled ? translate('An biya', 'Paid') : translate('Akwai bashi', 'Outstanding')}</span></td><td>${settled ? '—' : `<button class="button button-small mark-paid" type="button" data-id="${escapeHtml(credit.id)}">${translate('An biya', 'Record payment')}</button>`}</td></tr>`;
     }).join('');
-    ui.emptyCredit.hidden = state.credits.length > 0; ui.creditCount.textContent = state.credits.filter((credit) => credit.amount > credit.paid).length; ui.ledgerCount.textContent = state.credits.length;
-    const debt = state.credits.reduce((sum, credit) => sum + Math.max(0, credit.amount - credit.paid), 0); ui.ledgerDebtTotal.textContent = money.format(debt); ui.statDebt.textContent = money.format(debt);
+    ui.emptyCredit.hidden = activeCredits.length > 0; ui.creditCount.textContent = activeCredits.filter((credit) => credit.amount > credit.paid).length; ui.ledgerCount.textContent = activeCredits.length;
+    const debt = activeCredits.reduce((sum, credit) => sum + Math.max(0, credit.amount - credit.paid), 0); ui.ledgerDebtTotal.textContent = money.format(debt); ui.statDebt.textContent = money.format(debt);
   }
   function calculateNetProfit(items) {
     return items.reduce((profit, item) => {
@@ -583,7 +1201,7 @@
     const receipts = Array.from(receiptsById.values());
     const dailyTotals = new Map();
     const monthlyTotals = new Map();
-    receipts.forEach((receipt) => {
+    receipts.filter((receipt) => receipt.status !== 'voided').forEach((receipt) => {
       const timestamp = new Date(receipt.createdAt || receipt.timestamp);
       const hasValidDate = Number.isFinite(timestamp.getTime());
       const items = Array.isArray(receipt.items) ? receipt.items : [];
@@ -618,14 +1236,20 @@
     if (!ui.profitDialog.open) ui.profitDialog.showModal();
   }
   function renderStats() {
-    ui.statSales.textContent = money.format(state.stats.cashRevenue); ui.statDocs.textContent = String(state.stats.receipts);
+    const todayTransactions = state.transactions.filter((transaction) => transaction.status !== 'voided' && localDayKey(new Date(transaction.createdAt)) === localDayKey());
+    if (isAdmin()) {
+      ui.statSales.textContent = money.format(state.stats.cashRevenue);
+      byId('statBank').textContent = money.format(number(state.stats.bankRevenue));
+      byId('statTotalSales').textContent = money.format(todayTransactions.reduce((sum, transaction) => sum + number(transaction.net), 0));
+      ui.statDocs.textContent = String(state.stats.receipts);
+      const todayLabel = byId('todayLabel');
+      if (todayLabel) todayLabel.textContent = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short' }).format(new Date()).toUpperCase();
+      ui.statProfit.textContent = money.format(todayTransactions.reduce((sum, transaction) => sum + calculateNetProfit(Array.isArray(transaction.items) ? transaction.items : []), 0));
+    }
     if (!isAdmin()) ui.pageSubtitle.textContent = `Ciniki yau: ${state.stats.receipts} · POS Counter`;
-    const todayTransactions = state.transactions.filter((transaction) => localDayKey(new Date(transaction.createdAt)) === localDayKey());
-    const todayProfit = todayTransactions.reduce((sum, transaction) => sum + calculateNetProfit(Array.isArray(transaction.items) ? transaction.items : []), 0);
-    ui.statProfit.textContent = money.format(todayProfit);
     ui.historyCount.textContent = String(state.history.length);
-    const now = new Date(); byId('todayLabel').textContent = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short' }).format(now).toUpperCase();
-    byId('headerDate').textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now).toUpperCase();
+    const headerDate = byId('headerDate');
+    if (headerDate) headerDate.textContent = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()).toUpperCase();
   }
   function switchTab(activeTabId, save = true) {
     const previousTab = state.activeTab;
@@ -671,21 +1295,121 @@
   }
   window.switchTab = switchTab;
   const setTab = switchTab;
-  function renderAll() { applyRole(); renderStoreProfile(); renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); }
+  function renderAll() { applyRole(); renderStoreProfile(); renderProducts(); renderCart(); renderCredits(); renderStats(); renderHistory(); setTab(state.activeTab, false); renderBackupReminderBanner(); applyLanguage(localStorage.getItem(LANGUAGE_KEY) || 'ha'); }
+  function findTransaction(receiptId) {
+    const id = String(receiptId || '').replace(/^#/, '');
+    return state.transactions.find((transaction) => String(transaction.id || '').replace(/^#/, '') === id);
+  }
+  function canVoidReceipt(receipt) {
+    if (!receipt || receipt.sample) return false;
+    const transaction = findTransaction(receipt.id);
+    if (!transaction || transaction.status === 'voided') return false;
+    const age = Date.now() - new Date(transaction.createdAt).getTime();
+    if (!Number.isFinite(age) || age < 0 || age > 24 * 60 * 60 * 1000) return false;
+    const credit = state.credits.find((entry) => entry.transactionId === transaction.id && !entry.voided);
+    if (credit && number(credit.paid) > number(transaction.paidAmount)) return false;
+    return transaction.items.every((item) => !item.productId || state.inventory.some((product) => product.id === item.productId));
+  }
   function renderHistory() {
     ui.historyCount.textContent = String(state.history.length);
-    ui.historyList.innerHTML = state.history.length ? state.history.slice().reverse().map((entry) => `<button class="history-entry" type="button" data-history-id="${escapeHtml(entry.id)}"><span class="history-entry-main"><strong>${escapeHtml(entry.id)}</strong><small>${escapeHtml(entry.customer?.name || 'Cash sale')} · ${escapeHtml(entry.formattedDate)}</small></span><span class="history-entry-side"><strong>${money.format(entry.net)}</strong><small>${entry.payment === 'debt' ? 'BASHI' : 'CASH'}</small></span></button>`).join('') : '<div class="history-empty"><span>↺</span><strong>Babu rasitin baya tukuna</strong><p>Rasitin da aka fitar za su bayyana a nan.</p></div>';
+    ui.historyList.innerHTML = state.history.length ? state.history.slice().reverse().map((entry) => {
+      const voided = entry.status === 'voided';
+      return `<button class="history-entry${voided ? ' history-entry-voided' : ''}" type="button" data-history-id="${escapeHtml(entry.id)}"><span class="history-entry-main"><strong>${escapeHtml(entry.id)}${voided ? ` · ${translate('AN SOKE', 'VOIDED')}` : ''}</strong><small>${escapeHtml(entry.customer?.name || translate('Sayarwa ta kuɗi', 'Cash sale'))} · ${escapeHtml(entry.formattedDate)}</small>${voided ? `<small class="history-void-reason">${translate('Dalili', 'Reason')}: ${escapeHtml(entry.voidReason || '')}</small>` : ''}</span><span class="history-entry-side"><strong>${money.format(entry.net)}</strong><small>${voided ? translate('AN SOKE / VOIDED', 'VOIDED / AN SOKE') : entry.payment === 'debt' ? translate('BASHI', 'CREDIT') : entry.payment === 'transfer' ? translate('BANKI', 'TRANSFER') : translate('CASH', 'CASH')}</small></span></button>`;
+    }).join('') : `<div class="history-empty"><span>↺</span><strong>${translate('Babu rasitin baya tukuna', 'No archived receipts yet')}</strong><p>${translate('Rasitin da aka fitar za su bayyana a nan.', 'Issued receipts will appear here.')}</p></div>`;
+    const voidedEntries = state.history.filter((entry) => entry.status === 'voided').slice().reverse();
+    auditLog.hidden = !isAdmin();
+    voidAuditEntries.innerHTML = voidedEntries.length
+      ? voidedEntries.map((entry) => `<article class="void-audit-entry"><strong>${escapeHtml(entry.id)} · ${translate('AN SOKE', 'VOIDED')}</strong><span>${translate('Dalili', 'Reason')}: ${escapeHtml(entry.voidReason || '')}</span><small>${escapeHtml(entry.voidedAt || '')} · ${escapeHtml(entry.voidedBy || 'Sales Boy')}</small></article>`).join('')
+      : `<p>${translate('Babu rasitin da aka soke tukuna.', 'No voided receipts yet.')}</p>`;
   }
   function showArchivedReceipt(entry) {
-    if (!requireAdmin()) return;
     if (!entry) return;
     state.viewingArchive = true;
-    const creditRecord = state.credits.find((credit) => credit.receiptId === entry.id);
+    const creditRecord = state.credits.find((credit) => credit.receiptId === entry.id && !credit.voided);
     const paidAmount = creditRecord?.paid ?? entry.paidAmount ?? (entry.payment === 'debt' ? 0 : entry.net);
     const balanceDue = creditRecord ? Math.max(0, creditRecord.amount - creditRecord.paid) : (entry.balanceDue ?? (entry.payment === 'debt' ? Math.max(0, entry.net - paidAmount) : 0));
-    state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, paidAmount, balanceDue, archived: true };
+    state.receipt = { id: entry.id, date: entry.timestamp, formattedDate: entry.formattedDate || receiptTimestamp(new Date(entry.timestamp)), payment: entry.payment, customer: entry.customer, items: entry.items, totals: { gross: entry.gross, discount: entry.discount, net: entry.net }, paidAmount, balanceDue, archived: true, status: entry.status || 'active', voidReason: entry.voidReason, voidedAt: entry.voidedAt };
     ui.receiptId.textContent = entry.id; ui.receiptDate.textContent = state.receipt.formattedDate; ui.receiptSeal.textContent = `SEALED ${entry.id.replace('#', '')}`;
     renderReceipt(); ui.historyModal.hidden = true; setTab('pos'); openReceiptDialog(true);
+  }
+  async function voidCurrentReceipt() {
+    if (!state.receipt?.archived || state.receipt.sample) return;
+    const transaction = findTransaction(state.receipt.id);
+    if (!canVoidReceipt(state.receipt) || !transaction) {
+      toast(translate('Ba za a iya soke wannan rasiti ba. Biyan bashi ya riga ya karɓu, ko kayan ba sa ma’aji.', 'This receipt can no longer be voided. A debt payment may have been collected or an item is no longer in inventory.'), 'error');
+      renderReceipt();
+      return;
+    }
+    const reason = await requestVoidReason();
+    if (!reason) return;
+    const paidAmount = number(transaction.paidAmount);
+    const inventoryBefore = state.inventory.map((product) => ({ ...product }));
+    const creditsBefore = state.credits.map((credit) => ({ ...credit }));
+    const transactionsBefore = state.transactions.map((entry) => ({ ...entry }));
+    const historyBefore = state.history.map((entry) => ({ ...entry }));
+    const statsBefore = { ...state.stats };
+    const now = new Date();
+    const voidedAt = dateTimeLabel(now);
+    transaction.status = 'voided';
+    transaction.voidReason = reason;
+    transaction.voidedAt = voidedAt;
+    transaction.voidedBy = state.role === 'admin' ? 'Admin' : 'Sales Boy';
+    const historyEntry = state.history.find((entry) => entry.id === state.receipt.id);
+    const auditEntry = historyEntry || {
+      id: state.receipt.id, timestamp: transaction.createdAt, formattedDate: transaction.formattedDate,
+      payment: transaction.payment, paidAmount: transaction.paidAmount, balanceDue: transaction.balanceDue,
+      customer: transaction.customer, items: transaction.items, gross: transaction.gross,
+      discount: transaction.discount, net: transaction.net
+    };
+    if (!historyEntry) state.history.push(auditEntry);
+    auditEntry.status = 'voided';
+    auditEntry.voidReason = reason;
+    auditEntry.voidedAt = voidedAt;
+    auditEntry.voidedBy = transaction.voidedBy;
+    transaction.items.forEach((item) => {
+      if (!item.productId) return;
+      const product = state.inventory.find((entry) => entry.id === item.productId);
+      if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) {
+        product.stockQuantity = Number(product.stockQuantity) + Number(item.qty);
+      }
+    });
+    const credit = state.credits.find((entry) => entry.transactionId === transaction.id && !entry.voided);
+    if (credit) credit.voided = true;
+    if (localDayKey(new Date(transaction.createdAt)) === state.stats.dayKey && state.stats.dayKey === localDayKey(now)) {
+      state.stats.receipts = Math.max(0, number(state.stats.receipts) - 1);
+      if (transaction.payment === 'transfer') state.stats.bankRevenue = Math.max(0, number(state.stats.bankRevenue) - paidAmount);
+      else state.stats.cashRevenue = Math.max(0, number(state.stats.cashRevenue) - paidAmount);
+    }
+    state.receipt = { ...state.receipt, status: 'voided', voidReason: reason, voidedAt, voidedBy: transaction.voidedBy };
+    if (!persist()) {
+      state.inventory = inventoryBefore;
+      state.credits = creditsBefore;
+      state.transactions = transactionsBefore;
+      state.history = historyBefore;
+      state.stats = statsBefore;
+      state.receipt = { ...state.receipt, status: 'active', voidReason: '', voidedAt: '', voidedBy: '' };
+      renderAll();
+      return;
+    }
+    renderAll();
+    renderReceipt();
+    saveAutoBackupSnapshot();
+    queueDriveBackup();
+    toast(translate('An soke rasiti, an mayar da kaya ma’aji, kuma an rubuta dalili.', 'Receipt voided, stock restored, and reason recorded.'));
+  }
+  function toggleTrainingMode() {
+    if (isAdmin()) return;
+    if (!state.trainingMode) {
+      state.trainingSavedItems = state.items.map((item) => ({ ...item }));
+      state.items = [];
+      state.trainingMode = true;
+    } else {
+      state.items = state.trainingSavedItems || [];
+      state.trainingSavedItems = null;
+      state.trainingMode = false;
+    }
+    state.viewingArchive = false;
+    renderAll();
   }
   function addItem(event) {
     event.preventDefault(); state.viewingArchive = false; const name = ui.search.value.trim(); const qty = Math.floor(number(ui.qty.value)); let price = number(ui.price.value); const discount = isAdmin() ? number(ui.discount.value) : 0;
@@ -694,7 +1418,7 @@
     if (!isAdmin() && product) price = number(product.price);
     const costPrice = Number.isFinite(product?.costPrice) && product.costPrice >= 0 ? product.costPrice : 0;
     if (!name || qty < 1 || price < 0 || discount < 0 || discount > qty * price) { toast('Duba sunan kaya, adadi, farashi da rangwame.', 'error'); return; }
-    if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) {
+    if (!state.trainingMode && product && product.stockQuantity !== null && product.stockQuantity !== undefined) {
       const inCart = state.items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.qty, 0);
       if (qty + inCart > Number(product.stockQuantity)) { toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error'); return; }
     }
@@ -707,10 +1431,14 @@
       state.items.push({ id: newId('LINE'), ...(product ? { productId: product.id } : {}), name, qty, price, costPrice, discount, discountEach: discount });
     }
     renderCart(); persist(); triggerEntryShockwave();
-    ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0'; ui.search.focus(); toast('An saka kaya a rasiti.');
+    ui.itemForm.reset(); ui.qty.value = '1'; ui.discount.value = '0';
+    if (barcodeScanPending) byId('productBarcodeLookup').focus();
+    else ui.search.focus();
+    barcodeScanPending = false;
+    toast('An saka kaya a rasiti.');
   }
-  function checkout() {
-    if (!isLicenseActivated() && state.lastReceiptNumber >= MAX_TRIAL_RECEIPTS) { renderLicenseState(); return; }
+  async function checkout() {
+    if (!state.trainingMode && !isLicenseActivated() && Date.now() - installMetadata.installedAt >= TRIAL_DURATION_MS) { renderLicenseState(); return; }
     if (!state.items.length) { toast('Saka kaya a rasiti kafin ka ajiye ciniki.', 'error'); return; }
     const soldQuantities = state.items.reduce((quantities, item) => {
       if (item.productId) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.qty);
@@ -718,7 +1446,7 @@
     }, new Map());
     for (const [productId, quantity] of soldQuantities) {
       const product = state.inventory.find((entry) => entry.id === productId);
-      if (product && product.stockQuantity !== null && product.stockQuantity !== undefined && quantity > Number(product.stockQuantity)) {
+      if (!state.trainingMode && product && product.stockQuantity !== null && product.stockQuantity !== undefined && quantity > Number(product.stockQuantity)) {
         toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error');
         return;
       }
@@ -728,10 +1456,34 @@
     const deposit = payment === 'debt' ? Number(ui.cashDeposit.value || 0) : 0;
     if (payment === 'debt' && !customerName) { ui.debtorName.focus(); toast('Shigar da sunan mai bashi.', 'error'); return; }
     if (!Number.isFinite(deposit) || deposit < 0 || deposit > sums.net) { ui.cashDeposit.focus(); toast('Kuɗin da aka biya yanzu ya zama tsakanin sifili da jimillar ciniki.', 'error'); return; }
+    if (payment === 'debt' && !await confirmHighImpact(
+      translate('Tabbatar da cinikin bashi', 'Confirm credit sale'),
+      'Tabbatar da saka wannan cinikin a Bashi? / Confirm recording this transaction as Credit/Debt?',
+      translate('Saka a Bashi / Confirm', 'Record as debt / Confirm')
+    )) return;
+    if (state.trainingMode) {
+      const now = new Date();
+      const transactionItems = state.items.map((item) => ({ ...item }));
+      const balanceDue = payment === 'debt' ? sums.net - deposit : 0;
+      const sampleId = `#SAMPLE-${now.getTime()}`;
+      state.receipt = {
+        id: sampleId, date: now.toISOString(), formattedDate: receiptTimestamp(now), payment,
+        customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null,
+        items: transactionItems, totals: sums, paidAmount: payment === 'debt' ? deposit : sums.net,
+        balanceDue, archived: true, sample: true, status: 'active'
+      };
+      state.items = [];
+      state.viewingArchive = true;
+      renderAll();
+      openReceiptDialog(true);
+      toast(translate('An ƙirƙiri rasitin gwaji; ba a canza bayanan shago ba.', 'Sample receipt created; shop data was not changed.'));
+      return;
+    }
     let serialNumber;
     try { serialNumber = syncInvoiceCounter(); }
     catch (error) { console.error('Invoice serial could not be synchronized.', error); toast('Ba a iya tabbatar da lambar rasiti ba. Babu ciniki da aka ajiye.', 'error'); return; }
     const now = new Date(); const createdAt = now.toISOString(); const formattedDate = receiptTimestamp(now);
+    if (state.stats.dayKey !== localDayKey(now)) state.stats = { cashRevenue: 0, bankRevenue: 0, receipts: 0, dayKey: localDayKey(now) };
     const id = `AR-${String(serialNumber).padStart(6, '0')}`;
     // A credit sale records its deposit as cash received and leaves only the remainder in the ledger.
     const balanceDue = payment === 'debt' ? sums.net - deposit : 0;
@@ -751,7 +1503,8 @@
       const product = state.inventory.find((entry) => entry.id === productId);
       if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) product.stockQuantity = Number(product.stockQuantity) - quantity;
     });
-    state.stats.cashRevenue += transaction.paidAmount;
+    if (payment === 'transfer') state.stats.bankRevenue = number(state.stats.bankRevenue) + transaction.paidAmount;
+    else state.stats.cashRevenue += transaction.paidAmount;
     if (payment === 'debt') state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: deposit, transactionId: id });
     state.lastReceiptNumber = serialNumber;
     state.nextInvoiceNumber = serialNumber + 1;
@@ -777,6 +1530,7 @@
     renderLicenseState();
     if (state.invoiceCounterReady) toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
     saveAutoBackupSnapshot();
+    queueDriveBackup();
     maybeShowBackupReminder();
   }
   function addProduct(event) {
@@ -791,7 +1545,11 @@
     if ((stockQuantity !== null && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0)) || (lowStockAlert !== null && (!Number.isSafeInteger(lowStockAlert) || lowStockAlert < 0))) {
       toast('Adadin kaya da matakin gargaɗi su zama cikakkun lambobi marasa ƙasa da sifili.', 'error'); return;
     }
-    state.inventory.push({ id: newId('SKU'), name, price, costPrice, stockQuantity, expiryDate: ui.newProductExpiry.value || null, lowStockAlert, createdAt: new Date().toISOString() });
+    const barcode = byId('newProductBarcode').value.trim();
+    if (barcode && state.inventory.some((product) => product.barcode && product.barcode.toLowerCase() === barcode.toLowerCase())) {
+      toast('This barcode is already assigned to another product.', 'error'); return;
+    }
+    state.inventory.push({ id: newId('SKU'), name, barcode, price, costPrice, stockQuantity, expiryDate: ui.newProductExpiry.value || null, lowStockAlert, createdAt: new Date().toISOString() });
     ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
   }
   function exportDataBackup() {
@@ -833,6 +1591,7 @@
     URL.revokeObjectURL(url);
     try {
       localStorage.setItem(BACKUP_EXPORT_TIMESTAMP_KEY, String(Date.now()));
+      renderBackupReminderBanner();
       toast('An sauke ajiyar bayanai cikin nasara.');
     } catch (error) {
       console.error('Backup export time could not be saved.', error);
@@ -868,7 +1627,7 @@
       || (backup.schemaVersion === 3 && (!Object.prototype.hasOwnProperty.call(backup, 'adminPinRecord') || !validAdminPinRecord(backup.adminPinRecord)))) return false;
     const validTransactions = backup.transactions.every((item) => isRecord(item) && typeof item.id === 'string' && Array.isArray(item.items)
       && item.items.every(validLine) && Number.isFinite(item.gross) && Number.isFinite(item.discount) && Number.isFinite(item.net)
-      && ['cash', 'debt'].includes(item.payment) && validTimestamp(item.createdAt)
+      && ['cash', 'transfer', 'debt'].includes(item.payment) && validTimestamp(item.createdAt)
       && (item.paidAmount === undefined || Number.isFinite(item.paidAmount)) && (item.balanceDue === undefined || Number.isFinite(item.balanceDue))
       && (item.netProfit === undefined || item.netProfit === null || Number.isFinite(item.netProfit)));
     const validInventory = backup.inventory.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price > 0
@@ -944,8 +1703,8 @@
     const storageKeys = [STORAGE_KEY, HISTORY_KEY, RECEIPT_COUNTER_KEY, ADMIN_PIN_KEY];
     const oldValues = storageKeys.map((key) => localStorage.getItem(key));
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(imported.history));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encodeFinancialMetrics(savedState)));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(encodeFinancialMetrics(imported.history)));
       localStorage.setItem(RECEIPT_COUNTER_KEY, String(imported.lastReceiptNumber));
       if (backup.schemaVersion === 3 && backup.adminPinRecord) {
         localStorage.setItem(ADMIN_PIN_KEY, JSON.stringify(backup.adminPinRecord));
@@ -979,7 +1738,118 @@
     } catch (error) { console.error('Receipt export failed.', error); ui.exportStatus.textContent = 'An samu matsala wajen fitar da hoton.'; toast('Ba a iya fitar da hoton rasiti ba.', 'error'); }
     finally { document.body.classList.remove('receipt-capture'); ui.exportButton.disabled = false; }
   }
+  function receiptShareText() {
+    const receipt = state.receipt;
+    const lines = Array.isArray(receipt.items) ? receipt.items : [];
+    const sums = receipt.totals || { net: 0 };
+    return [
+      state.settings.storeName,
+      `Receipt: ${receipt.id}`,
+      `Date: ${receipt.formattedDate || dateTimeLabel(receipt.date)}`,
+      ...lines.map((item) => `${item.name} × ${item.qty} — ${money.format(item.qty * item.price - number(item.discount))}`),
+      `Total: ${money.format(sums.net)}`,
+      `Paid: ${money.format(receipt.paidAmount || 0)}`,
+      `Balance: ${money.format(receipt.balanceDue || 0)}`
+    ].join('\n');
+  }
+  function normalizeNigerianPhone(value) {
+    let phone = String(value || '').replace(/\D/g, '');
+    if (phone.startsWith('0')) phone = `234${phone.slice(1)}`;
+    else if (!phone.startsWith('234')) phone = `234${phone}`;
+    return phone;
+  }
+  function shareReceiptText() {
+    const suppliedPhone = window.prompt('Enter customer phone number (Nigeria):', state.receipt.customer?.phone || '');
+    if (suppliedPhone === null) return;
+    const phone = normalizeNigerianPhone(suppliedPhone);
+    if (!/^234\d{10}$/.test(phone)) { toast('Enter a valid Nigerian phone number.', 'error'); return; }
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(receiptShareText())}`, '_blank', 'noopener,noreferrer');
+  }
+  async function shareReceiptImage() {
+    if (!state.receipt.archived) { toast('Ajiye ciniki kafin aika rasiti.', 'error'); return; }
+    if (!window.html2canvas) { toast('Receipt image generation is unavailable in this browser.', 'error'); return; }
+    try {
+      document.body.classList.add('receipt-capture');
+      const canvas = await window.html2canvas(ui.receiptContainer, { backgroundColor: '#ffffff', scale: 2, useCORS: true, logging: false });
+      const blob = await new Promise((resolve, reject) => canvas.toBlob((image) => image ? resolve(image) : reject(new Error('Receipt PNG encoding failed.')), 'image/png'));
+      const file = new File([blob], `HEFZTECH-RECEIPT-${state.receipt.id.replace('#', '')}.png`, { type: 'image/png' });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Receipt' });
+        ui.exportStatus.textContent = 'Receipt image shared.';
+      } else {
+        toast('Image sharing is not supported here. Choose text sharing or export the image.', 'error');
+        shareReceiptText();
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Receipt image sharing failed.', error);
+        toast('Could not share the receipt image.', 'error');
+      }
+    } finally { document.body.classList.remove('receipt-capture'); }
+  }
+  let barcodeStream = null;
+  let barcodeScanFrame = 0;
+  async function startBarcodeCamera() {
+    if (!('BarcodeDetector' in window)) {
+      toast('Camera barcode detection is not supported by this browser. Use a USB/Bluetooth scanner in the barcode field.', 'error');
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
+      barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      const video = byId('barcodeVideo');
+      video.srcObject = barcodeStream;
+      await video.play();
+      byId('barcodeScanStatus').textContent = 'Point the camera at a barcode.';
+      ui.cameraDialog.showModal();
+      const scan = async () => {
+        if (!barcodeStream || ui.cameraDialog.open === false) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes.length && codes[0].rawValue) {
+            byId('productBarcodeLookup').value = codes[0].rawValue;
+            byId('productBarcodeLookup').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            stopBarcodeCamera();
+            return;
+          }
+        } catch (error) {
+          console.error('Barcode detection failed.', error);
+          byId('barcodeScanStatus').textContent = 'Could not read this barcode. Try again or use the scanner field.';
+          stopBarcodeCamera();
+          return;
+        }
+        barcodeScanFrame = requestAnimationFrame(scan);
+      };
+      barcodeScanFrame = requestAnimationFrame(scan);
+    } catch (error) {
+      console.error('Barcode camera could not be started.', error);
+      toast('Could not open the camera. Check camera permission or use a USB/Bluetooth scanner.', 'error');
+      stopBarcodeCamera();
+    }
+  }
+  function stopBarcodeCamera() {
+    if (barcodeScanFrame) cancelAnimationFrame(barcodeScanFrame);
+    barcodeScanFrame = 0;
+    if (barcodeStream) barcodeStream.getTracks().forEach((track) => track.stop());
+    barcodeStream = null;
+    byId('barcodeVideo').srcObject = null;
+    if (ui.cameraDialog.open) ui.cameraDialog.close();
+  }
   function onTableAction(event) {
+    const quantityButton = event.target.closest('.quantity-plus, .quantity-minus');
+    if (quantityButton) {
+      const item = state.items[Number(quantityButton.dataset.index)];
+      if (!item) return;
+      const change = quantityButton.classList.contains('quantity-plus') ? 1 : -1;
+      const product = item.productId ? state.inventory.find((entry) => entry.id === item.productId) : null;
+      const inCart = state.items.filter((entry) => entry.productId === item.productId).reduce((sum, entry) => sum + entry.qty, 0);
+      if (change > 0 && product && product.stockQuantity !== null && product.stockQuantity !== undefined && inCart + 1 > Number(product.stockQuantity)) {
+        toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error'); return;
+      }
+      if (item.qty + change < 1) return;
+      item.qty += change;
+      renderCart(); persist(); return;
+    }
     const remove = event.target.closest('.remove-line');
     if (remove) { state.items.splice(Number(remove.dataset.index), 1); renderCart(); persist(); return; }
     const removeProduct = event.target.closest('.delete-product');
@@ -1023,21 +1893,27 @@
       if (!Number.isFinite(collected) || collected <= 0 || collected > balance) { toast('Shigar da adadin da ya dace da ragowar bashin.', 'error'); return; }
       credit.paid = Math.min(credit.amount, credit.paid + collected);
       state.stats.cashRevenue += collected;
-      renderCredits(); renderStats(); persist(); toast(credit.paid >= credit.amount ? 'An biya bashin gaba ɗaya.' : 'An rubuta biyan wani ɓangare na bashi.');
+      if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: collected, bankRevenue: 0, receipts: 0, dayKey: localDayKey() };
+      renderCredits(); renderStats(); persist(); queueDriveBackup(); toast(credit.paid >= credit.amount ? 'An biya bashin gaba ɗaya.' : 'An rubuta biyan wani ɓangare na bashi.');
     }
   }
 
   ui.itemForm.addEventListener('submit', addItem);
   ui.productForm.addEventListener('submit', addProduct);
-  ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); checkout(); });
+  ui.checkoutForm.addEventListener('submit', (event) => { event.preventDefault(); void checkout(); });
   ui.exportButton.addEventListener('click', exportReceipt);
   ui.printButton.addEventListener('click', () => window.print());
+  voidButton.addEventListener('click', voidCurrentReceipt);
   ui.closeReceiptDialog.addEventListener('click', () => ui.receiptDialog.close());
   ui.receiptDialog.addEventListener('click', (event) => { if (event.target === ui.receiptDialog) ui.receiptDialog.close(); });
   ui.openCartReceipt.addEventListener('click', () => openReceiptDialog(false));
   ui.paymentRadios.forEach((radio) => radio.addEventListener('change', syncPaymentFields));
   [ui.debtorName, ui.debtorPhone, ui.cashDeposit].forEach((input) => input.addEventListener('input', renderReceipt));
   ui.exportBackup.addEventListener('click', exportDataBackup);
+  byId('driveClientId').value = localStorage.getItem('hefz_drive_client_id') || '';
+  byId('connectDriveBackup').addEventListener('click', connectGoogleDrive);
+  byId('backupBannerExport').addEventListener('click', () => exportDataBackup());
+  window.addEventListener('online', () => { if (driveAccessToken) queueDriveBackup(); });
   ui.backupReminder.addEventListener('cancel', (event) => event.preventDefault());
   ui.backupReminderExport.addEventListener('click', () => {
     const exported = exportDataBackup();
@@ -1051,10 +1927,18 @@
   });
   ui.activateLicenseButton.addEventListener('click', showActivationLock);
   ui.activationDialog.addEventListener('cancel', (event) => event.preventDefault());
-  ui.activationForm.addEventListener('submit', (event) => {
+  ui.activationForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const activationKey = ui.activationKeyInput.value.trim().toUpperCase();
-    if (!VALID_ACTIVATION_KEYS.has(activationKey)) {
+    let expectedKey;
+    try { expectedKey = await createActivationKey(installMetadata.deviceId); }
+    catch (error) {
+      console.error('Activation key could not be verified.', error);
+      ui.activationMessage.textContent = 'Secure SHA-256 verification is unavailable in this browser.';
+      ui.activationMessage.hidden = false;
+      return;
+    }
+    if (activationKey !== expectedKey) {
       ui.activationMessage.textContent = 'Lambar kunnawa ba daidai ba ce. (Invalid activation key.)';
       ui.activationMessage.hidden = false;
       ui.activationKeyInput.focus();
@@ -1076,7 +1960,6 @@
   ui.roleSwitch.addEventListener('click', () => {
     hideInstallModal();
     resetAdminPinPrompt();
-    ui.defaultAdminPinHint.hidden = Boolean(localStorage.getItem(ADMIN_PIN_KEY));
     ui.roleModal.hidden = false;
     ui.adminPinInput.focus();
   });
@@ -1300,12 +2183,93 @@
       localStorage.setItem(ADMIN_PIN_KEY, newPinRecord);
       ui.adminPinForm.reset();
       showPinFeedback('✅ An sauya PIN cikin nasara! Sabon PIN ɗinka ya fara aiki.', 'success');
-      ui.defaultAdminPinHint.hidden = true;
     } catch (error) {
       console.error('Admin PIN update failed.', error);
       showPinFeedback('Ba a iya sabunta PIN ba. Duba ajiyar browser sannan a sake gwadawa.', 'error');
     }
   });
+  byId('firstAdminPinForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const pin = byId('firstAdminPin').value.trim();
+    const confirmPin = byId('confirmFirstAdminPin').value.trim();
+    const feedback = byId('firstAdminSetupFeedback');
+    if (!/^\d{4}$/.test(pin) || pin !== confirmPin) {
+      feedback.textContent = 'Enter and confirm the same 4-digit PIN.';
+      feedback.hidden = false;
+      return;
+    }
+    try {
+      const recoveryCode = generateAdminRecoveryCode();
+      const [pinRecord, recoveryRecord] = await Promise.all([createAdminPinRecord(pin), createAdminPinRecord(recoveryCode)]);
+      firstRunPinRecord = pinRecord;
+      firstRunRecoveryRecord = recoveryRecord;
+      byId('firstAdminRecoveryCode').textContent = recoveryCode;
+      byId('firstAdminPinForm').hidden = true;
+      byId('firstAdminRecovery').hidden = false;
+      feedback.hidden = true;
+    } catch (error) {
+      console.error('First-run admin security setup failed.', error);
+      feedback.textContent = 'Could not save your PIN or recovery code. Check browser storage and retry.';
+      feedback.hidden = false;
+    }
+  });
+  byId('confirmFirstAdminRecovery').addEventListener('click', () => {
+    if (!firstRunPinRecord || !firstRunRecoveryRecord) return;
+    try {
+      localStorage.setItem(ADMIN_PIN_KEY, firstRunPinRecord);
+      localStorage.setItem(ADMIN_RECOVERY_KEY, firstRunRecoveryRecord);
+    } catch (error) {
+      console.error('First-run PIN and recovery records could not be saved.', error);
+      try {
+        localStorage.removeItem(ADMIN_PIN_KEY);
+        localStorage.removeItem(ADMIN_RECOVERY_KEY);
+      } catch (rollbackError) {
+        console.error('Incomplete first-run security records could not be rolled back.', rollbackError);
+      }
+      byId('firstAdminSetupFeedback').textContent = 'Could not save your security setup. Check browser storage and retry.';
+      byId('firstAdminSetupFeedback').hidden = false;
+      return;
+    }
+    firstRunPinRecord = null;
+    firstRunRecoveryRecord = null;
+    byId('firstAdminRecoveryCode').textContent = '';
+    adminSetupDialog.close();
+    state.role = 'admin';
+    renderAll();
+    toast('Admin PIN created. Keep your recovery code in a safe place.');
+  });
+  adminSetupDialog.addEventListener('cancel', (event) => event.preventDefault());
+  languageButton.addEventListener('click', () => {
+    const language = localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'ha' : 'en';
+    localStorage.setItem(LANGUAGE_KEY, language);
+    languageButton.textContent = language === 'en' ? 'EN | HA' : 'HA | EN';
+    document.documentElement.lang = language;
+    document.body.dataset.language = language;
+    renderAll();
+    renderLicenseState();
+  });
+  byId('productBarcodeLookup').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const code = event.currentTarget.value.trim().toLowerCase();
+    const product = state.inventory.find((entry) => entry.barcode && entry.barcode.toLowerCase() === code);
+    event.currentTarget.value = '';
+    if (!product) { toast('No product found for this barcode.', 'error'); return; }
+    ui.search.value = product.name;
+    ui.price.value = String(product.price);
+    ui.qty.value = '1';
+    ui.discount.value = '0';
+    barcodeScanPending = true;
+    ui.itemForm.requestSubmit();
+  });
+  byId('openBarcodeCamera').addEventListener('click', startBarcodeCamera);
+  byId('closeBarcodeCamera').addEventListener('click', stopBarcodeCamera);
+  cameraDialog.addEventListener('cancel', (event) => { event.preventDefault(); stopBarcodeCamera(); });
+  cameraDialog.addEventListener('close', stopBarcodeCamera);
+  byId('btnShareWhatsApp').addEventListener('click', shareReceiptImage);
+  byId('btnWhatsAppText').addEventListener('click', shareReceiptText);
+  byId('statTotalSalesCard').addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
+  byId('statBankCard').addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
   ui.search.addEventListener('input', () => {
     if (!isAdmin()) {
       const product = state.inventory.find((entry) => entry.name.toLocaleLowerCase() === ui.search.value.trim().toLocaleLowerCase());
@@ -1313,8 +2277,22 @@
     }
   });
   [ui.invoiceItems, ui.inventoryRows, ui.creditRows].forEach((table) => table.addEventListener('click', onTableAction));
-  ui.clearCart.addEventListener('click', () => { state.items = []; state.viewingArchive = false; renderCart(); persist(); });
-  ui.historyButton.addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
+  ui.clearCart.addEventListener('click', async () => {
+    if (!state.items.length) return;
+    const confirmed = await confirmHighImpact(
+      translate('Goge kayan rasiti?', 'Clear this cart?'),
+      'Ka tabbata kana son goge dukkan kayan da ke cikin rasitin nan? / Are you sure you want to clear all items in this cart?',
+      translate('Goge kayan / Clear items', 'Clear items / Confirm')
+    );
+    if (!confirmed) return;
+    state.items = [];
+    state.viewingArchive = false;
+    renderCart();
+    persist();
+  });
+  trainingButton.addEventListener('click', toggleTrainingMode);
+  ui.historyButton.addEventListener('click', () => { renderHistory(); ui.historyModal.hidden = false; });
+  salesArchiveButton.addEventListener('click', () => { renderHistory(); ui.historyModal.hidden = false; });
   ui.statReceiptsCard?.addEventListener('click', () => { if (!requireAdmin()) return; renderHistory(); ui.historyModal.hidden = false; });
   ui.statCashCard?.addEventListener('click', () => {
     if (!requireAdmin()) return;
@@ -1400,7 +2378,11 @@
   let deferredInstallPrompt = null;
   const hideInstallModal = () => { ui.installModal.classList.add('hidden'); ui.installModal.setAttribute('aria-hidden', 'true'); };
   const showInstallModal = () => { ui.installModal.classList.remove('hidden'); ui.installModal.removeAttribute('aria-hidden'); };
-  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferredInstallPrompt = event; showInstallModal(); });
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    if (localStorage.getItem(ADMIN_PIN_KEY)) showInstallModal();
+  });
   window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; hideInstallModal(); toast('An shigar da HEFZ|TECH Wholesale & Retail POS a na’urarka.'); });
   ui.installButton.addEventListener('click', async () => {
     if (!deferredInstallPrompt) { toast('Domin shigarwa, yi amfani da Install app / Add to Home Screen daga menu na browser.'); return; }
@@ -1410,7 +2392,7 @@
     else { toast('Za ka iya shigar da manhajar daga menu na browser daga baya.'); }
   });
   ui.installLater.addEventListener('click', hideInstallModal);
-  if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone) showInstallModal();
+  if (!window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone && localStorage.getItem(ADMIN_PIN_KEY)) showInstallModal();
 
   // Keep the original vanilla 3D field self-contained and independent from POS state.
   const context = ui.canvas.getContext('2d', { alpha: true });
@@ -1474,4 +2456,15 @@
   else state.receipt.id = '#AR-000000';
   ui.receiptId.textContent = state.receipt.id; ui.receiptDate.textContent = dateTimeLabel(state.receipt.date); ui.receiptSeal.textContent = `SEALED ${state.receipt.id.replace('#', '')}`;
   renderAll(); renderLicenseState(); syncPaymentFields(); resizeCanvas(); particles = Array.from({ length: MAX_PARTICLES }, () => new Particle3D()); animateCanvas();
+  renderBackupReminderBanner();
+  try {
+    if (!localStorage.getItem(ADMIN_PIN_KEY)) {
+      hideInstallModal();
+      adminSetupDialog.showModal();
+    }
+  } catch (error) {
+    console.error('First-run PIN status could not be checked.', error);
+    toast('Could not check the Admin PIN setup status.', 'error');
+  }
+  persist();
 })();

@@ -386,3 +386,42 @@ body.sales-mode .topbar-actions{gap:8px}
   .admin-settings-grid .admin-pin-section form{grid-template-columns:1fr}
   .admin-settings-grid .admin-pin-section h3,.admin-settings-grid .admin-pin-section .button,.admin-settings-grid .admin-pin-section .pin-feedback{grid-column:auto}
 }
+/* Incremental POS upgrades */
+.payment-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cart-quantity{display:flex;align-items:center;gap:6px}
+.cart-quantity .button-small{min-width:27px}
+.receipt-actions{display:flex;flex-wrap:wrap}
+.drive-backup-setup{display:grid;grid-template-columns:minmax(220px,1fr) auto;align-items:end;gap:10px}
+.drive-backup-setup #driveBackupStatus{grid-column:1/-1;color:var(--muted);font-size:10px}
+.backup-reminder-banner{margin:0 0 16px}
+.activation-device{padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.activation-device strong{color:var(--mint);letter-spacing:.08em}
+#openBarcodeCamera{width:100%}
+#barcodeCameraDialog{width:min(560px,calc(100vw - 28px))}
+@media(max-width:700px){.payment-options{grid-template-columns:1fr}.drive-backup-setup{grid-template-columns:1fr}.receipt-actions .button{flex:1 1 44%}}
+.button-danger{border:1px solid rgba(255,118,118,.72)!important;color:#fff!important;background:linear-gradient(135deg,#d83b48,#a91f32)!important;box-shadow:0 6px 18px rgba(190,38,57,.22)}
+.button-danger:hover:not(:disabled){background:linear-gradient(135deg,#ef4b58,#bd2338)!important}
+.button-safe{border:1px solid rgba(93,226,180,.55)!important;color:#d9ffef!important;background:linear-gradient(135deg,rgba(35,132,100,.32),rgba(17,70,62,.32))!important}
+.button-safe:hover:not(:disabled){background:linear-gradient(135deg,rgba(45,165,124,.48),rgba(22,99,83,.42))!important}
+.action-confirm-dialog,.void-reason-dialog{width:min(460px,calc(100vw - 28px));padding:22px}
+.action-confirm-dialog h2,.void-reason-dialog h2{margin:0 0 10px;color:#f1f7fa;font-size:19px}
+.action-confirm-dialog p,.void-reason-dialog p{color:#c6d5de;font-size:13px;line-height:1.55}
+.action-confirm-buttons{display:flex;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;gap:10px}
+.action-confirm-buttons .button{min-height:44px}
+.receipt-record-status{margin:7px 0;padding:7px 9px;border:2px solid #c52235;color:#a60c20;background:#fff0f1;font:900 11px/1.35 'Courier New',monospace;text-align:center;overflow-wrap:anywhere}
+.receipt-record-status.is-sample{border-color:#b47700;color:#704900;background:#fff4d8}
+.history-entry-voided{border-color:rgba(255,91,105,.55)!important;background:rgba(182,37,55,.09)!important}
+.history-entry-voided .history-entry-main>strong,.history-entry-voided .history-entry-side>small,.history-void-reason{color:#ff7f89!important}
+.void-audit-log{margin-top:20px;padding-top:14px;border-top:1px solid rgba(146,180,203,.16)}
+.void-audit-log h3{margin:0 0 10px;color:#ff8790;font-size:12px}
+.void-audit-entry{display:grid;margin:7px 0;padding:10px;border:1px solid rgba(255,105,117,.25);border-radius:10px;gap:4px;background:rgba(177,38,53,.08);font-size:11px}
+.void-audit-entry>strong{color:#ff8790}
+.void-audit-entry>span{color:#e7edf0}
+.void-audit-entry>small{color:#9cb0bc}
+.training-mode-toggle{font-size:11px!important}
+.training-mode-toggle.is-active{border-color:#e8bc5c!important;color:#ffe0a0!important;background:rgba(195,137,28,.2)!important}
+.training-mode-banner{margin:0 0 14px;border-color:rgba(238,188,77,.5);color:#ffe0a0;background:linear-gradient(110deg,rgba(168,111,12,.2),rgba(103,77,24,.12));font-weight:800;text-align:center}
+.training-mode-banner p{margin:0}
+@media print{
+  .receipt-record-status{display:block!important}
+}

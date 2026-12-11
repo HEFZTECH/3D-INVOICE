@@ -1,8 +1,9 @@
 /* Cache shell and essential CDN libraries for offline operation. */
-const CACHE_NAME = 'hefz-retail-shell-v11';
+const CACHE_NAME = 'hefz-retail-shell-v13';
 const CORE_ASSETS = [
   './',
-  './index%20(2).html',
+  './index.html',
+  './keygen.html',
   './style.css',
   './app.js',
   './manifest.json',
@@ -60,7 +61,7 @@ self.addEventListener('fetch', (event) => {
     } catch (error) {
       if (isExternal) return Response.error();
       if (request.mode === 'navigate') {
-        const shell = await caches.match('./index%20(2).html');
+        const shell = await caches.match('./index.html');
         if (shell) return shell;
       }
       return new Response('Offline: this resource is not available in the cached app shell.', { status: 503, statusText: 'Offline' });

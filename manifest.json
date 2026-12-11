@@ -4,7 +4,7 @@
   "short_name": "Arewa POS",
   "description": "Offline-ready point of sale, inventory and customer credit ledger for local retail.",
   "lang": "ha-NG",
-  "start_url": "./index%20(2).html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
