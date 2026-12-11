@@ -391,14 +391,30 @@ body.sales-mode .topbar-actions{gap:8px}
 .cart-quantity{display:flex;align-items:center;gap:6px}
 .cart-quantity .button-small{min-width:27px}
 .receipt-actions{display:flex;flex-wrap:wrap}
-.drive-backup-setup{display:grid;grid-template-columns:minmax(220px,1fr) auto;align-items:end;gap:10px}
-.drive-backup-setup #driveBackupStatus{grid-column:1/-1;color:var(--muted);font-size:10px}
 .backup-reminder-banner{margin:0 0 16px}
 .activation-device{padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
 .activation-device strong{color:var(--mint);letter-spacing:.08em}
 #openBarcodeCamera{width:100%}
 #barcodeCameraDialog{width:min(560px,calc(100vw - 28px))}
-@media(max-width:700px){.payment-options{grid-template-columns:1fr}.drive-backup-setup{grid-template-columns:1fr}.receipt-actions .button{flex:1 1 44%}}
+@media(max-width:700px){.payment-options{grid-template-columns:1fr}.receipt-actions .button{flex:1 1 44%}}
+.table-wrap{-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.inventory-actions{min-width:180px;white-space:normal!important}
+.inventory-actions .button{margin:2px}
+.deposit-method{display:flex;min-width:0;align-items:center;flex-wrap:wrap;margin:0;padding:9px 11px;gap:12px;border:1px solid rgba(146,180,203,.17);border-radius:9px;color:#d6e1e9}
+.deposit-method legend{padding:0 4px;color:#96aebd;font-size:10px}
+.deposit-method label{display:inline-flex;align-items:center;gap:5px;font-size:11px}
+.deposit-method input{accent-color:var(--mint)}
+.sales-archive-button{width:100%;margin-top:5px}
+#quickShareBackupStatus{flex:1 0 100%;color:var(--muted);font-size:10px}
+@media(max-width:768px){
+  .table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x}
+  .topbar{flex-wrap:wrap;gap:10px}
+  .topbar-actions{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
+  .receipt-actions{flex-wrap:wrap}
+  .receipt-actions .button{flex:1 1 44%;min-width:0}
+  .backup-actions{min-width:0}
+  .inventory-actions{min-width:180px}
+}
 .button-danger{border:1px solid rgba(255,118,118,.72)!important;color:#fff!important;background:linear-gradient(135deg,#d83b48,#a91f32)!important;box-shadow:0 6px 18px rgba(190,38,57,.22)}
 .button-danger:hover:not(:disabled){background:linear-gradient(135deg,#ef4b58,#bd2338)!important}
 .button-safe{border:1px solid rgba(93,226,180,.55)!important;color:#d9ffef!important;background:linear-gradient(135deg,rgba(35,132,100,.32),rgba(17,70,62,.32))!important}

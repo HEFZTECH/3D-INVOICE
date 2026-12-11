@@ -1,5 +1,5 @@
 /* Cache shell and essential CDN libraries for offline operation. */
-const CACHE_NAME = 'hefz-retail-shell-v13';
+const CACHE_NAME = 'hefz-retail-shell-v14';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -141,16 +141,23 @@
   languageButton.setAttribute('aria-label', 'Switch language');
   languageButton.textContent = localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'EN | HA' : 'HA | EN';
   byId('roleSwitch').before(languageButton);
-  const drivePanel = document.createElement('div');
-  drivePanel.className = 'drive-backup-setup';
-  drivePanel.innerHTML = '<label class="field" for="driveClientId">Google OAuth Client ID <span>Optional. Configure a Google Web OAuth client with Drive API enabled.</span><input id="driveClientId" class="input" type="text" autocomplete="off" placeholder="xxxx.apps.googleusercontent.com"></label><button id="connectDriveBackup" class="button button-outline" type="button">Connect Google Drive Auto-Backup</button><span id="driveBackupStatus" role="status" aria-live="polite"></span>';
-  byId('adminTools').querySelector('.backup-actions').appendChild(drivePanel);
+  const quickShareBackup = document.createElement('button');
+  quickShareBackup.id = 'quickShareBackup';
+  quickShareBackup.className = 'button button-outline';
+  quickShareBackup.type = 'button';
+  quickShareBackup.textContent = 'Quick Share Backup';
+  byId('adminTools').querySelector('.backup-actions').appendChild(quickShareBackup);
+  const quickShareBackupStatus = document.createElement('span');
+  quickShareBackupStatus.id = 'quickShareBackupStatus';
+  quickShareBackupStatus.setAttribute('role', 'status');
+  quickShareBackupStatus.setAttribute('aria-live', 'polite');
+  byId('adminTools').querySelector('.backup-actions').appendChild(quickShareBackupStatus);
   const backupBanner = document.createElement('section');
   backupBanner.id = 'backupReminderBanner';
   backupBanner.className = 'trial-banner backup-reminder-banner';
   backupBanner.setAttribute('data-admin-only', '');
   backupBanner.setAttribute('role', 'status');
-  backupBanner.innerHTML = '<p>It has been 3 days since the last backup. Export a copy to protect your shop data.</p><button id="backupBannerExport" class="button button-outline" type="button">Export backup</button>';
+  backupBanner.innerHTML = '<p>Ajiyar bayanai ta ƙarshe ta wuce kwanaki 3 / It has been 3 days since your last backup.</p><button id="backupBannerExport" class="button button-outline" type="button">Quick Share Backup</button>';
   byId('adminTools').before(backupBanner);
   const trainingButton = document.createElement('button');
   trainingButton.id = 'trainingModeToggle';
@@ -161,10 +168,10 @@
   byId('roleBadge').after(trainingButton);
   const salesArchiveButton = document.createElement('button');
   salesArchiveButton.id = 'salesReceiptArchiveButton';
-  salesArchiveButton.className = 'button button-outline sales-archive-button';
+  salesArchiveButton.className = 'sidebar-nav-button sales-archive-button';
   salesArchiveButton.type = 'button';
-  salesArchiveButton.textContent = 'Rasitin Yau / Receipt Archive';
-  byId('roleBadge').after(salesArchiveButton);
+  salesArchiveButton.innerHTML = '<span class="sidebar-nav-icon">↺</span><span class="sidebar-nav-label">Rasitin Yau</span>';
+  byId('appSidebar').querySelector('.sidebar-nav').appendChild(salesArchiveButton);
   const trainingBanner = document.createElement('section');
   trainingBanner.id = 'trainingModeBanner';
   trainingBanner.className = 'trial-banner training-mode-banner';
@@ -372,6 +379,8 @@
     ['#adminTools h2', 'Ajiyar Bayanai', 'Data backups'],
     ['#adminTools p', 'A fitar ko a dawo da bayanan ciniki, kaya da bashi.', 'Export or restore sales, inventory, and debt data.'],
     ['#exportBackup', 'Ajiye Bayanai a Waje', 'Export data backup'],
+    ['#quickShareBackup', 'Aika Ajiyar Bayanai da Sauri', 'Quick Share Backup'],
+    ['#backupBannerExport', 'Aika Ajiyar Bayanai da Sauri', 'Quick Share Backup'],
     ['#chooseBackup', 'Dawo da Bayanai', 'Import backup'],
     ['.import-mode', 'Yadda za a dawo da bayanai', 'Restore method'],
     ['#newProductName', 'Sunan kaya', 'Product name'],
@@ -401,6 +410,10 @@
     ['#debtorName', 'Sunan mai bashi', 'Customer name'],
     ['#debtorPhone', 'Lambar waya', 'Phone number'],
     ['#cashDeposit', 'Kuɗin da aka biya yanzu (₦)', 'Cash deposit (₦)'],
+    ['.deposit-method legend', 'Hanyar biyan deposit', 'Deposit payment method'],
+    ['.deposit-method label:first-of-type', 'Kuɗi Hannu', 'Cash'],
+    ['.deposit-method label:last-of-type', 'Kuɗin Banki', 'Transfer'],
+    ['.sales-archive-button .sidebar-nav-label', 'Rasitin Yau', 'Receipt Archive'],
     ['#inventoryAlertSummary strong', 'Gargaɗin Ma’aji', 'Inventory alerts'],
     ['#emptyInventory strong', 'Ma’aji babu komai', 'Inventory is empty'],
     ['#emptyInventory p', 'Ƙara kaya domin su bayyana a POS.', 'Add products to make them available at the POS.'],
@@ -558,6 +571,9 @@
         if (textNode) textNode.textContent = ` ${value} `;
       } else element.textContent = value;
     });
+    const archiveLabel = language === 'en' ? 'Receipt archive' : 'Rasitin Yau';
+    salesArchiveButton.setAttribute('aria-label', archiveLabel);
+    salesArchiveButton.title = archiveLabel;
     UI_ATTRIBUTES.forEach(([selector, attribute, hausa, english]) => {
       const element = document.querySelector(selector);
       if (element) element.setAttribute(attribute, language === 'en' ? english : hausa);
@@ -581,9 +597,9 @@
     const warnings = [];
     if (product.stockQuantity !== null && product.stockQuantity !== undefined) {
       const quantity = Number(product.stockQuantity);
-      if (quantity === 0) warnings.push({ kind: 'out-of-stock', text: translate('🚫 Kaya sun ƙare a ma’aji', '🚫 Out of stock') });
+      if (quantity === 0) warnings.push({ kind: 'out-of-stock', text: translate('🚫 Ya Ƙare', '🚫 Out of Stock') });
       else if (product.lowStockAlert !== null && product.lowStockAlert !== undefined && quantity <= Number(product.lowStockAlert)) {
-        warnings.push({ kind: 'stock-low', text: translate('⚠️ Kaya sun kusa ƙarewa', '⚠️ Low stock') });
+        warnings.push({ kind: 'stock-low', text: translate(`⚠️ Kusa Ƙarewa: Saura ${quantity}`, `⚠️ Low Stock: ${quantity} left`) });
       }
     }
     if (product.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(product.expiryDate)) {
@@ -591,8 +607,9 @@
       const expiry = new Date(year, month - 1, day);
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const threshold = new Date(today); threshold.setDate(threshold.getDate() + 30);
-      if (expiry < today) warnings.push({ kind: 'expired', text: translate('☣️ Ya lalace / ya wuce wa’adi', '☣️ Expired') });
-      else if (expiry <= threshold) warnings.push({ kind: 'expiring', text: translate('⏳ Zai lalace nan ba da daɗewa ba', '⏳ Expiring soon') });
+      const daysRemaining = Math.round((expiry.getTime() - today.getTime()) / 86400000);
+      if (expiry < today) warnings.push({ kind: 'expired', text: translate(`☣️ Ya wuce ranar ${product.expiryDate}`, `☣️ Expired ${Math.abs(daysRemaining)}d ago (${product.expiryDate})`) });
+      else if (expiry <= threshold) warnings.push({ kind: 'expiring', text: translate(`⏳ Kusa Lalacewa: Saura kwana ${daysRemaining} (${product.expiryDate})`, `⏳ Expires in ${daysRemaining}d (${product.expiryDate})`) });
     }
     return warnings;
   }
@@ -874,109 +891,6 @@
       backupBanner.hidden = !isAdmin();
     }
   }
-  let driveTokenClient = null;
-  let driveAccessToken = '';
-  let driveTokenExpiresAt = 0;
-  let driveBackupTimer = 0;
-  async function connectGoogleDrive() {
-    if (!requireAdmin()) return;
-    const clientId = byId('driveClientId').value.trim();
-    if (!clientId) { byId('driveBackupStatus').textContent = 'Enter your Google OAuth Client ID first.'; return; }
-    try { localStorage.setItem('hefz_drive_client_id', clientId); }
-    catch (error) {
-      console.error('Google Drive client ID could not be stored.', error);
-      byId('driveBackupStatus').textContent = 'Could not save the OAuth Client ID in this browser.';
-      return;
-    }
-    try {
-      if (!window.google?.accounts?.oauth2) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://accounts.google.com/gsi/client';
-          script.onload = resolve;
-          script.onerror = () => reject(new Error('Google Identity Services could not be loaded.'));
-          document.head.appendChild(script);
-        });
-      }
-      driveTokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: async (response) => {
-          if (response.error || !response.access_token) {
-            byId('driveBackupStatus').textContent = `Google authorization failed: ${response.error || 'no access token'}`;
-            return;
-          }
-          driveAccessToken = response.access_token;
-          driveTokenExpiresAt = Date.now() + number(response.expires_in) * 1000;
-          byId('driveBackupStatus').textContent = 'Google Drive connected. Uploading the latest backup…';
-          try { await uploadDriveBackup(); }
-          catch (error) {
-            console.error('Google Drive backup upload failed.', error);
-            byId('driveBackupStatus').textContent = `Drive backup failed: ${error.message}`;
-          }
-        }
-      });
-      driveTokenClient.requestAccessToken({ prompt: 'consent' });
-    } catch (error) {
-      console.error('Google Drive authorization setup failed.', error);
-      byId('driveBackupStatus').textContent = `Could not connect Google Drive: ${error.message}`;
-    }
-  }
-  async function driveRequest(url, options = {}) {
-    if (!driveAccessToken || Date.now() >= driveTokenExpiresAt) throw new Error('Google Drive authorization expired. Connect Drive again.');
-    const response = await fetch(url, { ...options, headers: { Authorization: `Bearer ${driveAccessToken}`, ...(options.headers || {}) } });
-    if (!response.ok) throw new Error(`Drive API returned ${response.status}: ${await response.text()}`);
-    return response.status === 204 ? null : response.json();
-  }
-  async function uploadDriveBackup() {
-    if (!navigator.onLine) { byId('driveBackupStatus').textContent = 'Offline. Backup queued until the connection returns.'; return; }
-    let folderQuery = "name='HEFZTECH POS Backups' and mimeType='application/vnd.google-apps.folder' and trashed=false";
-    let folders = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(folderQuery)}&fields=files(id,name)&spaces=drive`);
-    let folderId = folders.files?.[0]?.id;
-    if (!folderId) {
-      const folder = await driveRequest('https://www.googleapis.com/drive/v3/files?fields=id', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'HEFZTECH POS Backups', mimeType: 'application/vnd.google-apps.folder' })
-      });
-      folderId = folder.id;
-    }
-    const fileName = `hefztech_backup_${localDayKey()}.json`;
-    const fileQuery = `name='${fileName}' and '${folderId}' in parents and trashed=false`;
-    const matches = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(fileQuery)}&fields=files(id,name)&spaces=drive`);
-    const backup = {
-      application: 'HEFZ|TECH Retail', schemaVersion: 3, exportedAt: new Date().toISOString(),
-      inventory: state.inventory, transactions: state.transactions, credits: state.credits,
-      history: state.history, items: state.items, stats: state.stats, settings: state.settings,
-      nextInvoiceNumber: state.nextInvoiceNumber, lastReceiptId: state.lastReceiptNumber,
-      adminPinRecord: JSON.parse(localStorage.getItem(ADMIN_PIN_KEY) || 'null')
-    };
-    const json = JSON.stringify(backup, null, 2);
-    if (matches.files?.length) {
-      await driveRequest(`https://www.googleapis.com/upload/drive/v3/files/${matches.files[0].id}?uploadType=media`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json
-      });
-    } else {
-      const boundary = `hefz_${Date.now()}`;
-      const metadata = JSON.stringify({ name: fileName, parents: [folderId], mimeType: 'application/json' });
-      await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-        method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-        body: `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${boundary}--`
-      });
-    }
-    localStorage.setItem(BACKUP_EXPORT_TIMESTAMP_KEY, String(Date.now()));
-    renderBackupReminderBanner();
-    byId('driveBackupStatus').textContent = `Backup saved to Google Drive at ${new Date().toLocaleTimeString()}.`;
-  }
-  function queueDriveBackup() {
-    if (!driveAccessToken || !navigator.onLine) return;
-    clearTimeout(driveBackupTimer);
-    driveBackupTimer = window.setTimeout(() => {
-      uploadDriveBackup().catch((error) => {
-        console.error('Automatic Google Drive backup failed.', error);
-        byId('driveBackupStatus').textContent = `Automatic backup failed: ${error.message}`;
-      });
-    }, 700);
-  }
   function load() {
     try {
       const storedHistory = decodeFinancialMetrics(JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null'));
@@ -1022,6 +936,7 @@
     return { gross, discount, net: Math.max(0, gross - discount) };
   }
   const paymentType = () => document.querySelector('input[name="paymentType"]:checked')?.value || 'cash';
+  const depositPaymentMethod = () => document.querySelector('input[name="depositPaymentMethod"]:checked')?.value || 'cash';
   function renderStoreProfile() {
     const storeName = state.settings.storeName.trim();
     ui.storeName.textContent = storeName || 'HEFZ|TECH TRADE HOUSE';
@@ -1128,8 +1043,9 @@
       const warnings = visibleProductWarnings(product).map((warning) => `<span class="alert-badge ${warning.kind}">${warning.text}</span>`).join(' ');
       const stock = product.stockQuantity === null || product.stockQuantity === undefined ? translate('Ba a ƙayyade ba', 'Not set') : escapeHtml(product.stockQuantity);
       const cost = Number.isFinite(product.costPrice) ? money.format(product.costPrice) : '—';
-      const adminCells = isAdmin() ? `<td>${cost}</td><td><button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara adadi', 'Adjust stock')}</button> <button class="button button-small adjust-cost" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara farashin sari', 'Adjust cost price')}</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="${translate('Goge', 'Delete')} ${escapeHtml(product.name)}">×</button></td>` : '';
-      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${product.barcode ? `<small>Barcode: ${escapeHtml(product.barcode)}</small>` : ''}${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td>${adminCells}<td>${stock}</td><td data-app-config="enableExpiry">${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td></tr>`;
+      const adminCost = isAdmin() ? `<td>${cost}</td>` : '';
+      const actions = isAdmin() ? `<td class="inventory-actions"><button class="button button-small edit-product" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara', 'Edit')}</button> <button class="button button-small adjust-stock" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara adadi', 'Adjust stock')}</button> <button class="button button-small adjust-cost" type="button" data-id="${escapeHtml(product.id)}">${translate('Gyara farashin sari', 'Adjust cost price')}</button> <button class="icon-button delete-product" type="button" data-id="${escapeHtml(product.id)}" aria-label="${translate('Goge', 'Delete')} ${escapeHtml(product.name)}">×</button></td>` : '<td></td>';
+      return `<tr><td><strong>${escapeHtml(product.name)}</strong>${product.barcode ? `<small>Barcode: ${escapeHtml(product.barcode)}</small>` : ''}${warnings ? `<div class="product-warnings">${warnings}</div>` : ''}</td><td><strong>${money.format(product.price)}</strong></td>${adminCost}<td>${stock}</td><td data-app-config="enableExpiry">${product.expiryDate ? escapeHtml(product.expiryDate) : '—'}</td><td>${dateTimeLabel(product.createdAt)}</td>${actions}</tr>`;
     }).join('');
     ui.emptyInventory.hidden = state.inventory.length > 0; ui.inventoryCount.textContent = state.inventory.length; ui.inventoryTotal.textContent = state.inventory.length;
     renderProductAlerts();
@@ -1377,7 +1293,7 @@
     if (credit) credit.voided = true;
     if (localDayKey(new Date(transaction.createdAt)) === state.stats.dayKey && state.stats.dayKey === localDayKey(now)) {
       state.stats.receipts = Math.max(0, number(state.stats.receipts) - 1);
-      if (transaction.payment === 'transfer') state.stats.bankRevenue = Math.max(0, number(state.stats.bankRevenue) - paidAmount);
+      if (transaction.payment === 'transfer' || transaction.depositPaymentMethod === 'transfer') state.stats.bankRevenue = Math.max(0, number(state.stats.bankRevenue) - paidAmount);
       else state.stats.cashRevenue = Math.max(0, number(state.stats.cashRevenue) - paidAmount);
     }
     state.receipt = { ...state.receipt, status: 'voided', voidReason: reason, voidedAt, voidedBy: transaction.voidedBy };
@@ -1394,7 +1310,6 @@
     renderAll();
     renderReceipt();
     saveAutoBackupSnapshot();
-    queueDriveBackup();
     toast(translate('An soke rasiti, an mayar da kaya ma’aji, kuma an rubuta dalili.', 'Receipt voided, stock restored, and reason recorded.'));
   }
   function toggleTrainingMode() {
@@ -1418,6 +1333,10 @@
     if (!isAdmin() && product) price = number(product.price);
     const costPrice = Number.isFinite(product?.costPrice) && product.costPrice >= 0 ? product.costPrice : 0;
     if (!name || qty < 1 || price < 0 || discount < 0 || discount > qty * price) { toast('Duba sunan kaya, adadi, farashi da rangwame.', 'error'); return; }
+    if (!state.trainingMode && product && Number(product.stockQuantity) === 0) {
+      toast(translate('Ya Ƙare / Ba a iya sayar da wannan kaya yanzu.', 'Out of Stock / This item cannot be sold right now.'), 'error');
+      return;
+    }
     if (!state.trainingMode && product && product.stockQuantity !== null && product.stockQuantity !== undefined) {
       const inCart = state.items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.qty, 0);
       if (qty + inCart > Number(product.stockQuantity)) { toast(`Adadin ${product.name} a ma’aji bai isa ba.`, 'error'); return; }
@@ -1452,6 +1371,7 @@
       }
     }
     const payment = paymentType(); const customerName = ui.debtorName.value.trim(); const customerPhone = ui.debtorPhone.value.trim();
+    const depositMethod = payment === 'debt' ? depositPaymentMethod() : null;
     const sums = totals();
     const deposit = payment === 'debt' ? Number(ui.cashDeposit.value || 0) : 0;
     if (payment === 'debt' && !customerName) { ui.debtorName.focus(); toast('Shigar da sunan mai bashi.', 'error'); return; }
@@ -1495,7 +1415,7 @@
       return { ...item, costPrice };
     });
     const netProfit = calculateNetProfit(transactionItems);
-    const transaction = { id, createdAt, formattedDate, payment, paidAmount: payment === 'debt' ? deposit : sums.net, balanceDue, items: transactionItems, netProfit, ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
+    const transaction = { id, createdAt, formattedDate, payment, paidAmount: payment === 'debt' ? deposit : sums.net, depositPaymentMethod: depositMethod, balanceDue, items: transactionItems, netProfit, ...sums, customer: payment === 'debt' ? { name: customerName, phone: customerPhone } : null };
     const historyEntry = { id: `#${id}`, timestamp: createdAt, formattedDate, payment, paidAmount: transaction.paidAmount, balanceDue, customer: transaction.customer, items: transaction.items.map((item) => ({ ...item })), gross: sums.gross, discount: sums.discount, net: sums.net };
     state.history.push(historyEntry);
     state.transactions.push(transaction); state.stats.receipts += 1;
@@ -1503,9 +1423,13 @@
       const product = state.inventory.find((entry) => entry.id === productId);
       if (product && product.stockQuantity !== null && product.stockQuantity !== undefined) product.stockQuantity = Number(product.stockQuantity) - quantity;
     });
-    if (payment === 'transfer') state.stats.bankRevenue = number(state.stats.bankRevenue) + transaction.paidAmount;
+    if (payment === 'transfer' || (payment === 'debt' && depositMethod === 'transfer')) state.stats.bankRevenue = number(state.stats.bankRevenue) + transaction.paidAmount;
     else state.stats.cashRevenue += transaction.paidAmount;
-    if (payment === 'debt') state.credits.push({ id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone, amount: sums.net, paid: deposit, transactionId: id });
+    if (payment === 'debt') state.credits.push({
+      id: newId('DEBT'), receiptId: `#${id}`, createdAt, name: customerName, phone: customerPhone,
+      amount: sums.net, paid: deposit, transactionId: id, depositPaymentMethod: depositMethod,
+      payments: deposit > 0 ? [{ amount: deposit, method: depositMethod, paidAt: createdAt }] : []
+    });
     state.lastReceiptNumber = serialNumber;
     state.nextInvoiceNumber = serialNumber + 1;
     state.receipt = { id: `#${id}`, date: createdAt, formattedDate, payment, customer: transaction.customer, items: transaction.items, totals: sums, paidAmount: transaction.paidAmount, balanceDue, archived: true }; state.viewingArchive = false;
@@ -1530,7 +1454,6 @@
     renderLicenseState();
     if (state.invoiceCounterReady) toast(payment === 'debt' ? 'An ajiye ciniki kuma an rubuta bashin.' : 'An ajiye ciniki cikin nasara.');
     saveAutoBackupSnapshot();
-    queueDriveBackup();
     maybeShowBackupReminder();
   }
   function addProduct(event) {
@@ -1552,18 +1475,17 @@
     state.inventory.push({ id: newId('SKU'), name, barcode, price, costPrice, stockQuantity, expiryDate: ui.newProductExpiry.value || null, lowStockAlert, createdAt: new Date().toISOString() });
     ui.productForm.reset(); renderProducts(); persist(); toast('An ƙara kaya a ma’aji.');
   }
-  function exportDataBackup() {
-    if (!requireAdmin()) return false;
+  function createBackupFile() {
     let adminPinRecord;
     try { adminPinRecord = JSON.parse(localStorage.getItem(ADMIN_PIN_KEY) || 'null'); }
     catch (error) {
       console.error('Stored admin PIN record could not be exported.', error);
       toast('Ba a iya karanta PIN ɗin Admin domin fitar da ajiyar bayanai ba.', 'error');
-      return false;
+      return null;
     }
     if (adminPinRecord !== null && !isValidAdminPinRecord(adminPinRecord)) {
       toast('Bayanan PIN na Admin sun lalace; ba a iya fitar da ajiyar ba.', 'error');
-      return false;
+      return null;
     }
     const backup = {
       application: 'HEFZ|TECH Retail',
@@ -1580,24 +1502,59 @@
       lastReceiptId: state.lastReceiptNumber,
       adminPinRecord
     };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const fileName = `hefztech_backup_${localDayKey()}.json`;
+    return new File([JSON.stringify(backup, null, 2)], fileName, { type: 'application/json' });
+  }
+  function downloadBackupFile(file) {
+    const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `hefztech_backup_${localDayKey()}.json`;
+    link.download = file.name;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function markBackupComplete() {
     try {
       localStorage.setItem(BACKUP_EXPORT_TIMESTAMP_KEY, String(Date.now()));
       renderBackupReminderBanner();
-      toast('An sauke ajiyar bayanai cikin nasara.');
     } catch (error) {
-      console.error('Backup export time could not be saved.', error);
-      toast('An sauke ajiyar bayanai, amma ba a iya adana lokacin fitarwar ba.', 'error');
+      console.error('Backup timestamp could not be saved.', error);
+      toast('An ƙirƙiri ajiyar, amma ba a iya adana lokacin ajiyar ba.', 'error');
     }
+  }
+  function exportDataBackup() {
+    if (!requireAdmin()) return false;
+    const backupFile = createBackupFile();
+    if (!backupFile) return false;
+    downloadBackupFile(backupFile);
+    markBackupComplete();
+    toast('An sauke ajiyar bayanai cikin nasara.');
     return true;
+  }
+  async function shareDataBackup() {
+    if (!requireAdmin()) return;
+    const backupFile = createBackupFile();
+    if (!backupFile) return;
+    try {
+      if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [backupFile] })) {
+        await navigator.share({ files: [backupFile], title: 'HEFZ|TECH POS Backup' });
+        markBackupComplete();
+        quickShareBackupStatus.textContent = translate('An aika ajiyar bayanai cikin nasara.', 'Backup shared successfully.');
+        toast('An aika ajiyar bayanai cikin nasara.');
+        return;
+      }
+      downloadBackupFile(backupFile);
+      markBackupComplete();
+      quickShareBackupStatus.textContent = translate('An sauke ajiyar; aika ta ta WhatsApp ko email.', 'Backup downloaded; share it through WhatsApp or email.');
+      toast('An sauke ajiyar bayanai; za ka iya aika ta ta WhatsApp ko email.');
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      console.error('Quick Share backup failed.', error);
+      quickShareBackupStatus.textContent = translate('Ba a iya aika ajiyar ba. Yi amfani da Export Backup.', 'Backup could not be shared. Try Export Data Backup.');
+      toast('Ba a iya aika ajiyar bayanai ba. Yi amfani da Export Backup.', 'error');
+    }
   }
   function validateBackup(backup) {
     const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -1852,6 +1809,26 @@
     }
     const remove = event.target.closest('.remove-line');
     if (remove) { state.items.splice(Number(remove.dataset.index), 1); renderCart(); persist(); return; }
+    const editProduct = event.target.closest('.edit-product');
+    if (editProduct) {
+      if (!requireAdmin()) return;
+      const product = state.inventory.find((entry) => entry.id === editProduct.dataset.id);
+      if (!product) return;
+      const enteredPrice = window.prompt(`Sabon farashin sayarwa na ${product.name}:`, String(product.price));
+      if (enteredPrice === null) return;
+      const price = Number(enteredPrice);
+      if (!Number.isFinite(price) || price <= 0) { toast('Shigar da ingantaccen farashin sayarwa.', 'error'); return; }
+      const currentStock = product.stockQuantity === null || product.stockQuantity === undefined ? '' : String(product.stockQuantity);
+      const enteredStock = window.prompt(`Sabon adadin ${product.name} a ma’aji (bar fanko idan ba a bin diddigi):`, currentStock);
+      if (enteredStock === null) return;
+      const stockQuantity = enteredStock.trim() === '' ? null : Number(enteredStock);
+      if (stockQuantity !== null && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0)) { toast('Shigar da cikakken adadi marar ƙasa da sifili, ko bar fanko.', 'error'); return; }
+      product.price = price;
+      product.stockQuantity = stockQuantity;
+      renderProducts();
+      if (persist()) toast('An sabunta farashi da adadin kaya.');
+      return;
+    }
     const removeProduct = event.target.closest('.delete-product');
     if (removeProduct) { if (!requireAdmin()) return; const product = state.inventory.find((entry) => entry.id === removeProduct.dataset.id); if (!product || !confirm(`A goge ${product.name} daga ma'aji?`)) return; state.inventory = state.inventory.filter((entry) => entry.id !== product.id); renderProducts(); persist(); return; }
     const adjustStock = event.target.closest('.adjust-stock');
@@ -1891,10 +1868,18 @@
       if (entered === null) return;
       const collected = Number(entered);
       if (!Number.isFinite(collected) || collected <= 0 || collected > balance) { toast('Shigar da adadin da ya dace da ragowar bashin.', 'error'); return; }
+      const selectedMethod = window.prompt('Hanyar biyan bashin: shigar da Cash ko Transfer.', 'Cash');
+      if (selectedMethod === null) return;
+      const method = selectedMethod.trim().toLowerCase();
+      if (method !== 'cash' && method !== 'transfer') { toast('Zaɓi Cash ko Transfer domin biyan bashin.', 'error'); return; }
       credit.paid = Math.min(credit.amount, credit.paid + collected);
-      state.stats.cashRevenue += collected;
-      if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: collected, bankRevenue: 0, receipts: 0, dayKey: localDayKey() };
-      renderCredits(); renderStats(); persist(); queueDriveBackup(); toast(credit.paid >= credit.amount ? 'An biya bashin gaba ɗaya.' : 'An rubuta biyan wani ɓangare na bashi.');
+      if (state.stats.dayKey !== localDayKey()) state.stats = { cashRevenue: 0, bankRevenue: 0, receipts: 0, dayKey: localDayKey() };
+      if (method === 'transfer') state.stats.bankRevenue = number(state.stats.bankRevenue) + collected;
+      else state.stats.cashRevenue = number(state.stats.cashRevenue) + collected;
+      if (!Array.isArray(credit.payments)) credit.payments = [];
+      credit.payments.push({ amount: collected, method, paidAt: new Date().toISOString() });
+      renderCredits(); renderStats();
+      if (persist()) toast(credit.paid >= credit.amount ? 'An biya bashin gaba ɗaya.' : 'An rubuta biyan wani ɓangare na bashi.');
     }
   }
 
@@ -1910,10 +1895,8 @@
   ui.paymentRadios.forEach((radio) => radio.addEventListener('change', syncPaymentFields));
   [ui.debtorName, ui.debtorPhone, ui.cashDeposit].forEach((input) => input.addEventListener('input', renderReceipt));
   ui.exportBackup.addEventListener('click', exportDataBackup);
-  byId('driveClientId').value = localStorage.getItem('hefz_drive_client_id') || '';
-  byId('connectDriveBackup').addEventListener('click', connectGoogleDrive);
-  byId('backupBannerExport').addEventListener('click', () => exportDataBackup());
-  window.addEventListener('online', () => { if (driveAccessToken) queueDriveBackup(); });
+  quickShareBackup.addEventListener('click', () => { void shareDataBackup(); });
+  byId('backupBannerExport').addEventListener('click', () => { void shareDataBackup(); });
   ui.backupReminder.addEventListener('cancel', (event) => event.preventDefault());
   ui.backupReminderExport.addEventListener('click', () => {
     const exported = exportDataBackup();

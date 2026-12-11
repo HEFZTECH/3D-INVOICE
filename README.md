@@ -18,10 +18,11 @@
 ### 📦 Inventory & Stock Control
 - **Product Registration:** Manage product names, barcodes, selling prices (`₦`), stock quantities, expiry dates, and low-stock alert thresholds.
 - **Automated Stock Deduction:** Automatically deducts sold quantities from inventory upon checkout and alerts store owners when stock runs low.
+- **Actionable alerts and edits:** Low-stock badges show units remaining, expiry badges show days and date, and Admins can update an item's sale price and stock from its inventory row. Products with zero tracked stock cannot be added to a real sale.
 
 ### 📓 Customer Debt Ledger (*Littafin Bashi*)
 - **Credit Sales Tracking:** Track cash and transfer transactions alongside **Credit/Debt** (*Saka a Bashi*) during checkout.
-- **Debt History & Balances:** Tracks customer names, phone numbers, initial debt, partial/full payments, and remaining balances.
+- **Debt History & Balances:** Tracks customer names, phone numbers, initial debt, partial/full repayments, and remaining balances. Initial deposits and later repayments can be recorded as Cash or Transfer and reconcile to the matching daily total.
 
 ### 🔐 Role-Based Access & Security
 - **Admin vs. Sales Boy Modes:** Administrative controls are removed from the Sales Boy view. Sales Boys can use the POS and daily receipt archive without accessing settings, backups, product deletion, cost prices, or profit metrics.
@@ -34,7 +35,7 @@
 ### 💾 Offline Persistence & Smart Data Backup
 - **100% Offline-Ready:** Powered by browser `localStorage` so businesses can operate smoothly without internet connectivity.
 - **Export & Smart Restore (Merge / Replace):** Export all sales, inventory, debt records, and store settings to a `.json` backup file, and restore them using either **Smart Merge** (deduplicating records) or **Full Replace** with schema validation.
-- **Optional Google Drive backup:** Configure a Google OAuth Web Client ID and connect to Drive to upload an app-created backup file when online. Google authorization is user-consented and tokens remain in memory; reconnect when authorization expires.
+- **Quick Share Backup:** Create a JSON backup and share it through the device's native share sheet, or download it for WhatsApp/email when file sharing is unavailable. A reminder appears every three days without a backup.
 - **WhatsApp sharing:** Share a receipt image through the native share sheet where supported, or send formatted receipt text to a Nigerian phone number.
 
 ---
@@ -63,8 +64,6 @@
 > On first launch, create your own Admin PIN and keep the displayed Recovery Code outside this device. The PIN is not reset to a shared default.
 
 > **Local-only security note:** Financial cost/profit values are obfuscated in the localStorage JSON, but this is not encryption against a determined user with DevTools or access to the running app. Offline device activation is also client-side: the salt must be present in both `app.js` and `keygen.html`, so production-grade license enforcement requires a server-side verifier and a private server-held secret.
-
-> **Google Drive setup:** In Google Cloud, enable the Drive API, create a Web OAuth client, set the deployed app origin as an authorized JavaScript origin, then enter its Client ID in the app's backup panel before connecting.
 
 ---
 
